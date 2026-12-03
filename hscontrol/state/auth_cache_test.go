@@ -500,7 +500,7 @@ func TestFailedApprovalHandsOnExpiry(t *testing.T) {
 
 func TestSetAuthCacheEntryPreservesQRExpiry(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
-	s, err := NewState(cfg)
+	s, err := NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 

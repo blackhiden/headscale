@@ -7,7 +7,6 @@ import (
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol/config"
 	"github.com/blackhiden/headscale/hscontrol/types"
-	"github.com/spf13/cobra"
 	"tailscale.com/types/key"
 )
 

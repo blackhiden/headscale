@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"

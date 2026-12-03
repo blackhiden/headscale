@@ -8,9 +8,6 @@ import (
 
 	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 	"github.com/blackhiden/headscale/hscontrol/config"
-	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
-	"github.com/blackhiden/headscale/hscontrol/types"
-	"github.com/spf13/cobra"
 )
 
 var checkGroup = command.Group{

@@ -12,12 +12,6 @@ import (
 	"github.com/blackhiden/headscale/cmdline/table"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/oapi-codegen/nullable"
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
-	"github.com/blackhiden/headscale/hscontrol/util"
-	"github.com/pterm/pterm"
-	"github.com/samber/lo"
-	"github.com/spf13/cobra"
-	"tailscale.com/types/key"
 )
 
 var nodesGroup = command.Group{

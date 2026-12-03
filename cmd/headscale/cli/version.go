@@ -9,8 +9,6 @@ import (
 	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 	"github.com/blackhiden/headscale/hscontrol/config"
 	"golang.org/x/mod/semver"
-	"github.com/blackhiden/headscale/hscontrol/types"
-	"github.com/spf13/cobra"
 )
 
 // versionOut is what `version -o json` prints. It is an output of the CLI,

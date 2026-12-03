@@ -4,11 +4,6 @@ import (
 	"strings"
 	"time"
 
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
-	"github.com/blackhiden/headscale/hscontrol/util"
-	"github.com/blackhiden/headscale/hscontrol/util/zlog/zf"
-	"github.com/rs/zerolog/log"
-	"github.com/spf13/cobra"
 	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 	"github.com/blackhiden/headscale/cmdline/table"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"

@@ -13,10 +13,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
-	"github.com/spf13/cobra"
-	"github.com/stretchr/testify/assert"
 	"github.com/blackhiden/headscale/cmdline/table"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol/db"

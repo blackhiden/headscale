@@ -1,10 +1,6 @@
 package cli
 
 import (
-	"errors"
-	"fmt"
-	"os/signal"
-	"syscall"
 	"github.com/blackhiden/headscale/client"
 	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 	"github.com/blackhiden/headscale/hscontrol"

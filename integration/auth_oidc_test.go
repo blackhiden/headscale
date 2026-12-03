@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"testing"
 	"time"
-
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"

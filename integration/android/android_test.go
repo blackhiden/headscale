@@ -15,8 +15,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/integration"
 	"github.com/blackhiden/headscale/integration/androidic"

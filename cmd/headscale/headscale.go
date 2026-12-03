@@ -10,7 +10,6 @@ import (
 
 	"github.com/blackhiden/headscale/cmd/headscale/cli"
 	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
-	"github.com/jagottsicher/termcolor"
 	"github.com/rs/zerolog"
 )
 

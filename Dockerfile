@@ -47,8 +47,6 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
 COPY go.mod go.sum /go/src/headscale/
 RUN --mount=type=cache,target=/go/pkg/mod \
 	--mount=type=cache,target=/root/.cache/go-build \
-	--mount=type=bind,source=go.mod,target=go.mod \
-	--mount=type=bind,source=go.sum,target=go.sum \
   set -eux; \
   go mod download
 
@@ -57,9 +55,14 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     set -eux; \
+    go test -gcflags="-e" -run=^$ ./...
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    set -eux; \
     CGO_ENABLED=1 \
     GOOS=linux \
     go build -buildmode=pie \
+    -gcflags="-e" \
     -ldflags="-s -w \
       -X 'github.com/blackhiden/headscale/hscontrol/types.Version=${APP_VERSION}' \
       -X 'github.com/blackhiden/headscale/hscontrol/types.Commit=${APP_COMMIT}' \

@@ -14,9 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blackhiden/headscale/hscontrol/config"
-	"github.com/blackhiden/headscale/hscontrol/types"
-	"github.com/google/go-cmp/cmp"
 	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"

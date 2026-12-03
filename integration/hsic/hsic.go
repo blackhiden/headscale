@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
+	// clientv1 "github.com/blackhiden/headscale/gen/client/v1"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	clientv2 "github.com/blackhiden/headscale/gen/client/v2"
 	"github.com/blackhiden/headscale/hscontrol"

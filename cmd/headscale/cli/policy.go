@@ -9,13 +9,9 @@ import (
 	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 	"github.com/blackhiden/headscale/cmdline/table"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
 	"github.com/blackhiden/headscale/hscontrol/config"
 	"github.com/blackhiden/headscale/hscontrol/offline"
 	"github.com/oapi-codegen/nullable"
-	"github.com/blackhiden/headscale/hscontrol/db"
-	"github.com/blackhiden/headscale/hscontrol/policy"
-	"github.com/spf13/cobra"
 )
 
 var policyGroup = command.Group{

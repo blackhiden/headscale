@@ -3,8 +3,6 @@ package integration
 import (
 	"context"
 	"net/netip"
-
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"

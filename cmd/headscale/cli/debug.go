@@ -6,9 +6,6 @@ import (
 	"strings"
 	"time"
 
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
-	"github.com/blackhiden/headscale/hscontrol/types"
-	"github.com/spf13/cobra"
 	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 	"github.com/blackhiden/headscale/cmd/headscale/mockoidc"
 	"github.com/blackhiden/headscale/cmdline/table"
