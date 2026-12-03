@@ -451,7 +451,7 @@ func TestConfigSourceDottedOverlap(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600))
 
 			for range 50 {
-				_, err := newConfigSource(dir, false, nil)
+				_, err := newConfigSource(dir, false, read{}, nil)
 				require.ErrorContains(t, err, "is set both as")
 				require.ErrorContains(t, err, tt.a)
 				require.ErrorContains(t, err, tt.b)
@@ -467,7 +467,7 @@ func TestConfigSourceDottedKeyAlone(t *testing.T) {
 		[]byte("log.level: debug\ndns:\n  magic_dns: false\ndns.nameservers.global: [1.1.1.1]\n"), 0o600))
 
 	for range 50 {
-		s, err := newConfigSource(dir, false, nil)
+		s, err := newConfigSource(dir, false, read{}, nil)
 		require.NoError(t, err)
 
 		cfg, err := s.decode()
@@ -531,7 +531,7 @@ func TestConfigSourceDottedNoOverlap(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(tt.file), 0o600))
 
 			for range 50 {
-				s, err := newConfigSource(dir, false, nil)
+				s, err := newConfigSource(dir, false, read{}, nil)
 				require.NoError(t, err)
 
 				cfg, err := s.decode()
@@ -552,7 +552,7 @@ func TestConfigSourceShapeErrorsHideValues(t *testing.T) {
 		"list under database.sqlite": "database:\n  sqlite: [marker-secret]\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := newConfigSource(writeConfig(t, file), true, nil)
+			_, err := newConfigSource(writeConfig(t, file), true, read{}, nil)
 			require.ErrorContains(t, err, "must be a mapping")
 			assert.NotContains(t, err.Error(), "marker-secret")
 		})
@@ -564,7 +564,7 @@ func TestConfigSourceStrictBeforeExpansion(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("log:\n  format:\n    typo: json\nlog.format: json\n"), 0o600))
 
 	for range 50 {
-		_, err := newConfigSource(dir, false, nil)
+		_, err := newConfigSource(dir, false, read{}, nil)
 		require.ErrorContains(t, err, "unknown configuration key log.format.typo")
 	}
 }
@@ -703,7 +703,7 @@ func decodeInput(t *testing.T, name, content string, env ...string) (*types.Conf
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
 	}
 
-	s, err := newConfigSource(dir, false, env)
+	s, err := newConfigSource(dir, false, read{}, env)
 	require.NoError(t, err)
 
 	return s.decode()
@@ -1285,6 +1285,37 @@ func TestPlainMap(t *testing.T) {
 	assert.NotContains(t, plainProvider, "nothing", "a typed nil is left out")
 }
 
+// TestParseDurationSum: time.ParseDuration adds its components in a uint64
+// that wraps, so a sum past the range came back as a small duration.
+func TestParseDurationSum(t *testing.T) {
+	t.Parallel()
+
+	for _, s := range []string{
+		"9223372036854775808ns9223372036854775808ns",
+		"9223372036854775807ns9223372036854775807ns2ns",
+		"9223372036854775807ns1ns",
+		"-9223372036854775808ns1ns",
+	} {
+		_, err := ParseDuration(s)
+		require.Error(t, err, s)
+	}
+
+	for s, want := range map[string]time.Duration{
+		"9223372036854775807ns":  math.MaxInt64,
+		"-9223372036854775808ns": math.MinInt64,
+		"1h30m":                  90 * time.Minute,
+		"-1h30m":                 -90 * time.Minute,
+		"+1.5h":                  90 * time.Minute,
+		".5s1ms":                 501 * time.Millisecond,
+		"0":                      0,
+		"1d12h":                  36 * time.Hour,
+	} {
+		got, err := ParseDuration(s)
+		require.NoError(t, err, s)
+		require.Equal(t, want, got, s)
+	}
+}
+
 // TestFormatDuration: a duration prints without trailing zero units and
 // parses back to itself.
 func TestFormatDuration(t *testing.T) {
@@ -1395,7 +1426,7 @@ func TestPositionBounded(t *testing.T) {
 	done := make(chan error, 1)
 
 	go func() {
-		_, err := newConfigSource(path, true, nil)
+		_, err := newConfigSource(path, true, read{}, nil)
 		done <- err
 	}()
 
@@ -2022,6 +2053,21 @@ func TestRemovedKeysAreRejected(t *testing.T) {
 			name:  "postgres password file env",
 			env:   map[string]string{"HEADSCALE_DATABASE_POSTGRES_PASSWORD_FILE": "/run/secret"},
 			warns: []string{"HEADSCALE_DATABASE_POSTGRES_PASSWORD_FILE was removed", "use HEADSCALE_DATABASE_POSTGRES_PASS=file:<path>"},
+		},
+		{
+			name: "revoked retention",
+			file: "preauth_keys:\n  revoked_retention: 0s\n",
+			want: []string{"preauth_keys was removed", "move preauth_keys.revoked_retention to credentials.revoked_retention"},
+		},
+		{
+			// Variables only warn: the default retention applies.
+			name:  "revoked retention env",
+			env:   map[string]string{"HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION": "0s"},
+			warns: []string{"HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION was removed in 0.30; use HEADSCALE_CREDENTIALS_REVOKED_RETENTION"},
+			check: func(t *testing.T, cfg *types.Config) {
+				t.Helper()
+				assert.Equal(t, 168*time.Hour, cfg.Credentials.RevokedRetention)
+			},
 		},
 		// The old NixOS module's settings, which headscale never read.
 		{
@@ -3767,7 +3813,7 @@ func compatView(cfg *types.Config) compatConfig {
 			Ephemeral: compatEphemeralConfig(cfg.Node.Ephemeral),
 			Routes:    compatRouteConfig{HA: compatHARouteConfig(cfg.Node.Routes.HA)},
 		},
-		PreAuthKeys:         compatPreAuthKeysConfig(cfg.PreAuthKeys),
+		PreAuthKeys:         compatPreAuthKeysConfig(cfg.Credentials),
 		PrefixV4:            cfg.Prefixes.V4,
 		PrefixV6:            cfg.Prefixes.V6,
 		IPAllocation:        string(cfg.Prefixes.Allocation),
@@ -3868,7 +3914,7 @@ func compatView(cfg *types.Config) compatConfig {
 		},
 		LogTail:    compatLogTailConfig(cfg.LogTail),
 		Taildrop:   compatTaildropConfig(cfg.Taildrop),
-		AutoUpdate: compatAutoUpdateConfig(cfg.AutoUpdate),
+		AutoUpdate: compatAutoUpdateConfig{Enabled: cfg.AutoUpdate.Enabled},
 		CLI: compatCLIConfig{
 			Address:  cfg.CLI.Address,
 			Timeout:  cfg.CLI.Timeout,

@@ -236,6 +236,15 @@ func (v NodeView) UserID() views.ValuePointer[uint] { return views.ValuePointerO
 func (v NodeView) User() UserView         { return v.ж.User.View() }
 func (v NodeView) RegisterMethod() string { return v.ж.RegisterMethod }
 
+// CreatedByUserID is the user whose key or login last registered the
+// node in place, as Tailscale keeps a device's user: the maker of a tagged
+// node's key, or the user who took the node back. An admin's tag change
+// keeps it. Nil when unknown: the node is older than the column, its key
+// was an OAuth client's, or that user was deleted.
+func (v NodeView) CreatedByUserID() views.ValuePointer[uint] {
+	return views.ValuePointerOf(v.ж.CreatedByUserID)
+}
+
 // Tags is the definitive owner for tagged nodes.
 // When non-empty, the node is "tagged" and tags define its identity.
 // Empty for user-owned nodes.
@@ -342,6 +351,7 @@ var _NodeViewNeedsRegeneration = Node(struct {
 	UserID             *uint
 	User               *User
 	RegisterMethod     string
+	CreatedByUserID    *uint
 	Tags               Strings
 	AuthKeyID          *uint64
 	AuthKey            *Credential
@@ -456,6 +466,19 @@ func (v PreAuthKeyView) Tags() views.Slice[string] { return views.SliceOf(v.ж.T
 
 // CreatedByToken is set when an OAuth access token made the key.
 func (v PreAuthKeyView) CreatedByToken() bool { return v.ж.CreatedByToken }
+
+// CreatedByUserID is the user who owns the credential that made the key;
+// see [Credential.CreatedByUserID].
+func (v PreAuthKeyView) CreatedByUserID() views.ValuePointer[uint] {
+	return views.ValuePointerOf(v.ж.CreatedByUserID)
+}
+
+// FirstUsed is when a node first joined with the key; see
+// [Credential.FirstUsed].
+func (v PreAuthKeyView) FirstUsed() views.ValuePointer[time.Time] {
+	return views.ValuePointerOf(v.ж.FirstUsed)
+}
+
 func (v PreAuthKeyView) CreatedAt() views.ValuePointer[time.Time] {
 	return views.ValuePointerOf(v.ж.CreatedAt)
 }
@@ -473,20 +496,22 @@ func (v PreAuthKeyView) Revoked() views.ValuePointer[time.Time] {
 
 // A compilation failure here means this code must be regenerated, with the command at the top of this file.
 var _PreAuthKeyViewNeedsRegeneration = PreAuthKey(struct {
-	ID             uint64
-	Prefix         string
-	Hash           []byte
-	UserID         *uint
-	User           *User
-	Description    string
-	Reusable       bool
-	Ephemeral      bool
-	Used           bool
-	Tags           []string
-	CreatedByToken bool
-	CreatedAt      *time.Time
-	Expiration     *time.Time
-	Revoked        *time.Time
+	ID              uint64
+	Prefix          string
+	Hash            []byte
+	UserID          *uint
+	User            *User
+	Description     string
+	Reusable        bool
+	Ephemeral       bool
+	Used            bool
+	Tags            []string
+	CreatedByToken  bool
+	CreatedByUserID *uint
+	FirstUsed       *time.Time
+	CreatedAt       *time.Time
+	Expiration      *time.Time
+	Revoked         *time.Time
 }{})
 
 // View returns a read-only view of Credential.
@@ -583,6 +608,20 @@ func (v CredentialView) ClientID() string { return v.ж.ClientID }
 // CreatedByToken marks a pre-auth key an OAuth access token made: a token
 // lists those without all=true.
 func (v CredentialView) CreatedByToken() bool { return v.ж.CreatedByToken }
+
+// CreatedByUserID is the user who made the credential, apart from UserID,
+// which is the owner of a user's key. Nil when unknown: the credential is
+// older than the column, or that user was deleted.
+func (v CredentialView) CreatedByUserID() views.ValuePointer[uint] {
+	return views.ValuePointerOf(v.ж.CreatedByUserID)
+}
+
+// FirstUsed is when a node first joined with a pre-auth key. Nil for a
+// key no node has joined with since the column was added.
+func (v CredentialView) FirstUsed() views.ValuePointer[time.Time] {
+	return views.ValuePointerOf(v.ж.FirstUsed)
+}
+
 func (v CredentialView) CreatedAt() views.ValuePointer[time.Time] {
 	return views.ValuePointerOf(v.ж.CreatedAt)
 }
@@ -597,22 +636,24 @@ func (v CredentialView) Revoked() views.ValuePointer[time.Time] {
 
 // A compilation failure here means this code must be regenerated, with the command at the top of this file.
 var _CredentialViewNeedsRegeneration = Credential(struct {
-	ID             uint64
-	Kind           CredentialKind
-	Identifier     string
-	Hash           []byte
-	UserID         *uint
-	User           *User
-	Description    string
-	Scopes         []string
-	Tags           []string
-	Reusable       bool
-	Ephemeral      bool
-	Used           bool
-	LastSeen       *time.Time
-	ClientID       string
-	CreatedByToken bool
-	CreatedAt      *time.Time
-	Expiration     *time.Time
-	Revoked        *time.Time
+	ID              uint64
+	Kind            CredentialKind
+	Identifier      string
+	Hash            []byte
+	UserID          *uint
+	User            *User
+	Description     string
+	Scopes          []string
+	Tags            []string
+	Reusable        bool
+	Ephemeral       bool
+	Used            bool
+	LastSeen        *time.Time
+	ClientID        string
+	CreatedByToken  bool
+	CreatedByUserID *uint
+	FirstUsed       *time.Time
+	CreatedAt       *time.Time
+	Expiration      *time.Time
+	Revoked         *time.Time
 }{})

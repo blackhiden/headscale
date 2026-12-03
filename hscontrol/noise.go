@@ -153,7 +153,7 @@ func (h *Headscale) NoiseUpgradeHandler(
 			return r.Method == http.MethodOptions
 		},
 	}))
-	r.Use(middleware.RequestID)
+	r.Use(requestID)
 
 	// The outer router resolved trusted_proxies on req before the
 	// upgrade; pin that value across the hijack so /machine/* logs the
@@ -642,7 +642,7 @@ func (ns *noiseServer) sshActionHoldAndDelegate(
 	// and tailssh only expands it literally.
 	q := holdURL.Query()
 	q.Set("local_user", localUser)
-	q.Set("auth_id", authID.String())
+	q.Set("auth_id", authID.Raw())
 	holdURL.RawQuery = q.Encode()
 
 	action.HoldAndDelegate = holdURL.String()
@@ -657,7 +657,7 @@ func (ns *noiseServer) sshActionHoldAndDelegate(
 	)
 
 	reqLog.Info().Caller().
-		Str("auth_id", authID.String()).
+		Str("auth_id", authID.Hidden()).
 		Msg("SSH check pending, waiting for auth")
 
 	return action, nil
@@ -684,7 +684,7 @@ func (ns *noiseServer) sshActionFollowUp(
 		)
 	}
 
-	reqLog = reqLog.With().Str("auth_id", authID.String()).Logger()
+	reqLog = reqLog.With().Str("auth_id", authID.Hidden()).Logger()
 
 	// A missing session or consumed verdict must never approve access.
 	// The caller checked that the policy still requires authentication;
@@ -710,7 +710,7 @@ func (ns *noiseServer) sshActionFollowUp(
 		return nil, NewHTTPError(
 			http.StatusBadRequest,
 			"auth session is not for SSH check",
-			fmt.Errorf("%w: %s", ErrSSHAuthSessionNotBound, authID),
+			fmt.Errorf("%w: %s", ErrSSHAuthSessionNotBound, authID.Hidden()),
 		)
 	}
 
@@ -755,7 +755,7 @@ func (ns *noiseServer) sshActionFollowUp(
 	// session acts on its verdict, so a replay re-decides. Expiry retires the
 	// session itself and is refused to whoever waited.
 	verdict := auth.Verdict()
-	if !ns.headscale.state.DeleteAuthCacheEntry(authID) &&
+	if !ns.headscale.state.DeleteAuthCacheEntry(authID, auth) &&
 		!errors.Is(verdict.Err, state.ErrRegistrationExpired) {
 		return sessionGone("SSH check verdict already consumed; re-delegating")
 	}

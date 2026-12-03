@@ -35,7 +35,8 @@ zizmor, `golangci-lint --new-from-rev=HEAD~1`, vendor hash). Never skip them
 
 - **Tags XOR user ownership.** A node is tagged or user-owned, never both.
   `node.IsTagged()` (`hscontrol/types/node.go`) is authoritative: a tagged node
-  may still have `UserID` set for "created by" tracking.
+  has no `UserID`; who registered a node is `CreatedByUserID`, which says
+  nothing of its owner.
 
   ```go
   if node.UserID().Valid() { /* assume user-owned */ }       // WRONG
@@ -59,6 +60,24 @@ zizmor, `golangci-lint --new-from-rev=HEAD~1`, vendor hash). Never skip them
   `NodeView`/`UserView`/`PreAuthKeyView`/`CredentialView`. `AsStruct()` clones
   the record; use it only for DB writes and mutable working copies.
   `grep AsStruct hscontrol/api` must come back empty.
+
+- **Line length 88 in the new packages only.** `golines` wraps
+  `cmd/headscale/cli/`, `cmdline/`, `client/`, `hscontrol/api/headscale/v0/`
+  and `hscontrol/offline/` (the `path-except` rule in `.golangci.yaml`); the
+  rest of the tree has no limit. `make fmt` and the hook keep that scope;
+  `golangci-lint fmt` ignores it and rewraps old files. A `//nolint` goes on
+  its own line above a statement golines may split: a trailing one moves to
+  the statement's last line and stops covering the line it was for.
+
+- **CLI layers.** `cmdline` (the parser) ← `cmdline/command` and
+  `cmdline/table` (generic: no Headscale import but `cmdline/...`, held by
+  `TestImportsNoProgram`) ← `cmd/headscale/cli/command` (Headscale's binding:
+  the session, problem sentences, lookups, the `Program`) ←
+  `cmd/headscale/cli` (the commands). Commands call the generated v0 client
+  directly; what anyone needs on top of it is generated into
+  `gen/client/headscale/v0` from the templates in `cmd/gen-openapi/` (paging,
+  `Result`/`Err`, decoding held to `client/shape`), and `client.New` builds
+  it with the transport (version check, timeout, unix socket).
 
 - **zerolog**: prefer single-line chains. When building an event
   incrementally, reassign it (`e = e.Str("k", v)`); otherwise the field is
@@ -88,6 +107,9 @@ zizmor, `golangci-lint --new-from-rev=HEAD~1`, vendor hash). Never skip them
 - Integration flakes are almost always code. Read `hs-*.stderr.log` before
   blaming Docker.
 - Some races surface only on SQLite or only on PostgreSQL (`hi run --postgres`).
+- `.github/workflows/soak.yml` runs every property and fuzz target nightly
+  with a long budget, found by name alone: call a property `TestRapid*`,
+  and nothing but a property.
 
 ## Public contract
 

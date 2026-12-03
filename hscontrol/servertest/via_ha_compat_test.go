@@ -27,7 +27,9 @@ import (
 	"testing"
 	"time"
 
+	hsdb "github.com/blackhiden/headscale/hscontrol/db"
 	"github.com/blackhiden/headscale/hscontrol/servertest"
+	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/types/testcapture"
 	"github.com/stretchr/testify/assert"
@@ -1156,7 +1158,9 @@ func (r *stepReplay) api(t *testing.T, stepName string, i int, a testcapture.Act
 		// that user, and an OAuth client's token as nobody.
 		user := r.admin
 		if strings.HasPrefix(a.Principal, "token:") {
-			pak, err = r.srv.State().CreateTokenPreAuthKey(nil, create.Reusable, create.Ephemeral, &expiry, create.Tags)
+			_, pak, err = r.srv.State().CreateAuthKeyIf(hsdb.NewPreAuthKey{
+				Tags: create.Tags, Reusable: create.Reusable, Ephemeral: create.Ephemeral, Expiration: &expiry, ByToken: true,
+			}, func(state.TagPolicy) error { return nil })
 		} else {
 			if name, ok := strings.CutPrefix(a.Principal, "user:"); ok {
 				user, ok = r.users[name]

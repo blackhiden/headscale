@@ -1,12 +1,11 @@
+// TODO(0.33): remove with /api/v1.
+
 package hscontrol
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"

@@ -3,7 +3,7 @@ package apiv2
 import (
 	"cmp"
 	"context"
-	"encoding/json"
+	"errors"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -11,13 +11,22 @@ import (
 	"time"
 
 	"github.com/blackhiden/headscale/hscontrol/scope"
+	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types/change"
 	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/rs/zerolog/log"
 	"tailscale.com/net/tsaddr"
-	"tailscale.com/tailcfg"
 )
+
+// tagWriteAttempts is how often a token's tag write of a device is checked
+// and tried. Each refused try means an admin changed the device between the
+// check and the write; the next try checks the device as it is then, so a
+// token can never take off a tag it does not own. Three lets two such
+// changes land within one request; a device changed more often than that
+// in a moment is answered 409, and the client sends the write again.
+const tagWriteAttempts = 3
 
 func init() {
 	registrations = append(registrations, registerDevices, registerDeviceUpdates)
@@ -353,6 +362,11 @@ func registerDevices(api huma.API, b Backend) {
 		DefaultStatus: http.StatusOK,
 		MaxBodyBytes:  maxBodyBytes,
 		Errors:        []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound},
+		// Declared as it is sent, v2's own body, so a generated client reads
+		// the message.
+		Responses: map[string]*huma.Response{
+			"409": errorResponse(api, "The device kept changing between the check and the write; send the request again."),
+		},
 	}, scope.DevicesCore), func(ctx context.Context, in *setTagsInput) (*emptyOutput, error) {
 		node, err := lookupNode(b, in.DeviceID)
 		if err != nil {
@@ -374,18 +388,56 @@ func registerDevices(api huma.API, b Backend) {
 		// tag exists in policy. SetNodeTags replaces the set, so the token must
 		// also own every tag the device holds; as on Tailscale SaaS, the refusal
 		// then names them all.
-		if tokenTags, isOAuth := principalTags(ctx); isOAuth {
-			current := node.Tags().AsSlice()
-			if len(unownedTags(b, current, tokenTags)) > 0 {
-				return nil, tagsRefused("cannot remove current tags: ", current)
-			}
+		// The checks read the policy; they run under the lock of every policy
+		// write, so the tags are written under the policy that allowed them. A
+		// token's checks read the device, so its write is guarded by the
+		// device's revision. A change of the device between the check and the
+		// write refuses the write (state.ErrNodeRevisionChanged), and the
+		// check runs again on the device as it is then, up to
+		// tagWriteAttempts times: /api/v2 has no If-Match to hand the
+		// refusal to the caller, as v0 does.
+		var refused error
 
-			if refused := unownedTags(b, in.Body.Tags, tokenTags); len(refused) > 0 {
-				return nil, tagsRefused("", refused)
+		write := func() (change.Change, error) {
+			refused = nil
+
+			_, c, err := b.State.SetNodeTagsIf(node.ID(), in.Body.Tags, func(pol state.TagPolicy) (string, error) {
+				tokenTags, isOAuth := principalTags(ctx)
+				if !isOAuth {
+					return "", nil
+				}
+
+				now, ok := b.State.GetNodeByID(node.ID())
+				if !ok {
+					return "", nil
+				}
+
+				current := now.Tags().AsSlice()
+				if len(unownedTags(pol, current, tokenTags)) > 0 {
+					refused = tagsRefused("cannot remove current tags: ", current)
+				} else if unowned := unownedTags(pol, in.Body.Tags, tokenTags); len(unowned) > 0 {
+					refused = tagsRefused("", unowned)
+				}
+
+				return now.Revision(), refused
+			})
+
+			return c, err
+		}
+
+		var nodeChange change.Change
+
+		for range tagWriteAttempts {
+			nodeChange, err = write()
+			if !errors.Is(err, state.ErrNodeRevisionChanged) {
+				break
 			}
 		}
 
-		_, nodeChange, err := b.State.SetNodeTags(node.ID(), in.Body.Tags)
+		if refused != nil {
+			return nil, refused
+		}
+
 		b.Change(nodeChange)
 
 		if err != nil {
@@ -519,34 +571,25 @@ func registerDeviceUpdates(api huma.API, b Backend) {
 			return nil, err
 		}
 
-		// Tailscale answers every device it will not update with the same 404.
-		hi := node.Hostinfo()
-		if !hi.Valid() || !hi.AllowsUpdate() || !b.Connected(node.ID()) {
+		err = b.State.RequestClientUpdate(ctx, node.ID(), b.Connected(node.ID()), b.Change)
+
+		refused, isRefused := errors.AsType[*state.ClientUpdateRefusedError](err)
+
+		switch {
+		case err == nil:
+			return &emptyOutput{}, nil
+		case errors.Is(err, state.ErrC2NBadAnswer):
+			return nil, huma.Error502BadGateway("device answered c2n request with an error")
+		case isRefused && refused.Reason == state.UpdateAnswerNotInTime:
+			return nil, huma.Error504GatewayTimeout("device did not answer in time")
+		case isRefused:
+			// Tailscale answers every device it will not update with the same 404.
 			return nil, huma.Error404NotFound("not found")
+		case errors.Is(err, state.ErrShuttingDown):
+			return nil, huma.Error503ServiceUnavailable("server is shutting down")
+		default:
+			return nil, huma.Error500InternalServerError("requesting client update", err)
 		}
-
-		res, err := sendC2N(ctx, b, node.ID(), "/update")
-		if err != nil {
-			return nil, err
-		}
-		defer res.Body.Close()
-
-		var update tailcfg.C2NUpdateResponse
-
-		err = json.NewDecoder(res.Body).Decode(&update)
-		if err != nil {
-			return nil, huma.Error502BadGateway("decoding client update response", err)
-		}
-
-		if !update.Started {
-			log.Info().EmbedObject(node).Str("reason", update.Err).Msg("node refused client update")
-
-			return nil, huma.Error404NotFound("not found")
-		}
-
-		b.State.ClientUpdateStarted(node.ID(), hi.IPNVersion())
-
-		return &emptyOutput{}, nil
 	})
 
 	huma.Register(api, requireScope(huma.Operation{

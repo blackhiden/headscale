@@ -15,6 +15,8 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"runtime"
+	"runtime/pprof"
 	"slices"
 	"strconv"
 	"strings"
@@ -574,7 +576,7 @@ func TestRegistrationHandler_BelowFloorLeavesNoStateChange(t *testing.T) {
 			}},
 			{"followup", tailcfg.RegisterRequest{
 				NodeKey:  key.NewNode().Public(),
-				Followup: "http://localhost:8080/register/" + authID.String(),
+				Followup: "http://localhost:8080/register/" + authID.Raw(),
 			}},
 			{"logout", tailcfg.RegisterRequest{
 				NodeKey: key.NewNode().Public(),
@@ -909,7 +911,7 @@ func TestSSHActionFollowUp_RejectsBindingMismatch(t *testing.T) {
 
 	url := fmt.Sprintf(
 		"/machine/ssh/action/%d/to/%d?local_user=%s&auth_id=%s",
-		srcOther.ID.Uint64(), dstOther.ID.Uint64(), sshTestLocalUser, authID.String(),
+		srcOther.ID.Uint64(), dstOther.ID.Uint64(), sshTestLocalUser, authID.Raw(),
 	)
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 
@@ -1070,7 +1072,7 @@ func TestSSHActionFollowUp_RejectsVerdictAfterCheckRemoved(t *testing.T) {
 			// the policy changed while the user was authenticating.
 			action, err := ns.sshActionFollowUp(
 				t.Context(), zerolog.Nop(), &tailcfg.SSHAction{},
-				authID.String(), src.ID, dst.ID, tc.localUser,
+				authID.Raw(), src.ID, dst.ID, tc.localUser,
 			)
 			require.NoError(t, err)
 
@@ -1157,7 +1159,7 @@ func newSSHActionFollowUpRequest(t *testing.T, src, dst types.NodeID, authID typ
 	req := newSSHActionRequest(t, src, dst)
 
 	q := req.URL.Query()
-	q.Set("auth_id", authID.String())
+	q.Set("auth_id", authID.Raw())
 	req.URL.RawQuery = q.Encode()
 
 	return req
@@ -1538,6 +1540,56 @@ func TestSSHActionFollowUp_LostResponseRedecides(t *testing.T) {
 	final := sshActionFromRecorder(t, f.followUp(t, freshID))
 	assert.True(t, carriesSSHVerdict(final, true),
 		"fresh session must complete with its verdict, got %+v", final)
+}
+
+// TestSSHActionFollowUp_RetiresOnlyItsOwnSession: a follow-up acts on the
+// request whose verdict it read. A different request admitted under the same
+// auth_id meanwhile is neither consumed nor expired by it.
+func TestSSHActionFollowUp_RetiresOnlyItsOwnSession(t *testing.T) {
+	t.Parallel()
+
+	f := newSSHVerdictFixture(t)
+	authID, auth := f.mint(t)
+
+	// Claimed, the request leaves the cache undecided, as one whose approval
+	// is in flight when it expires.
+	require.True(t, auth.Claim())
+
+	gid := make(chan string, 1)
+	done := make(chan *httptest.ResponseRecorder, 1)
+
+	go func() {
+		buf := make([]byte, 64)
+		gid <- strings.Fields(string(buf[:runtime.Stack(buf, false)]))[1]
+
+		done <- f.followUp(t, authID)
+	}()
+
+	parked := "goroutine " + <-gid + " [select"
+
+	require.Eventually(t, func() bool {
+		var buf bytes.Buffer
+
+		require.NoError(t, pprof.Lookup("goroutine").WriteTo(&buf, 2))
+
+		return strings.Contains(buf.String(), parked)
+	}, 5*time.Second, time.Millisecond, "the follow-up never waited on the session")
+
+	f.ns.headscale.state.DeleteAuthCacheEntryForTest(authID)
+
+	replacement := types.NewSSHCheckAuthRequest(f.src, f.dst)
+	require.NoError(t, f.ns.headscale.state.SetAuthCacheEntry(authID, replacement))
+
+	auth.Deliver(types.AuthVerdict{})
+
+	requireSSHHold(t, sshActionFromRecorder(t, <-done))
+
+	cached, ok := f.ns.headscale.state.GetAuthCacheEntry(authID)
+	require.True(t, ok, "the replacement must still be pending")
+	assert.Same(t, replacement, cached)
+
+	_, recorded := f.ns.headscale.state.GetLastSSHAuth(f.src, f.dst)
+	assert.False(t, recorded, "a retired session's verdict must not record auth")
 }
 
 // newMapRequest builds a streaming [tailcfg.MapRequest] POST for
@@ -2121,7 +2173,7 @@ func TestRegistrationHandler_ValidatesClientReport(t *testing.T) {
 		ns := &noiseServer{headscale: app, machineKey: key.NewMachine().Public()}
 		rec := serveRegister(t, ns, tailcfg.RegisterRequest{
 			Version: tailcfg.CurrentCapabilityVersion, NodeKey: key.NewNode().Public(),
-			Followup: "http://localhost:8080/register/" + types.MustAuthID().String(),
+			Followup: "http://localhost:8080/register/" + types.MustAuthID().Raw(),
 			Auth:     &tailcfg.RegisterResponseAuth{AuthKey: "unused-followup-key"},
 			Hostinfo: &tailcfg.Hostinfo{
 				Hostname: "followup-node", OS: "linux", RequestTags: []string{"tag:test"},
@@ -2418,7 +2470,7 @@ func TestSSHActionFollowUp_ParksOneRequestPerSession(t *testing.T) {
 		go func() {
 			action, err := ns.sshActionFollowUp(
 				t.Context(), zerolog.Nop(), &tailcfg.SSHAction{},
-				authID.String(), src.ID, dst.ID, sshTestLocalUser,
+				authID.Raw(), src.ID, dst.ID, sshTestLocalUser,
 			)
 			answered <- answer{action, err}
 		}()

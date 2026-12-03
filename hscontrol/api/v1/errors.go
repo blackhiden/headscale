@@ -1,3 +1,5 @@
+// TODO(0.33): remove with /api/v1.
+
 package apiv1
 
 import (
@@ -234,7 +236,8 @@ func mapError(msg string, err error) error {
 		errors.Is(err, db.ErrPreAuthKeyNotTaggedOrOwned),
 		errors.Is(err, db.ErrSingleUseAuthKeyHasBeenUsed),
 		errors.Is(err, db.ErrWebhookInvalidEvents),
-		errors.Is(err, state.ErrInvalidPolicy):
+		errors.Is(err, state.ErrInvalidPolicy),
+		errors.Is(err, state.ErrAuthRequestKind):
 		return huma.Error400BadRequest(msg, err)
 
 	// A unique index refused the write, e.g. a racing create or a rename to a

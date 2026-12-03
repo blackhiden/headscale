@@ -224,6 +224,11 @@ func (h *Headscale) KeyHandler(
 	writer http.ResponseWriter,
 	req *http.Request,
 ) {
+	// A Tailscale client in a browser reads /key with a plain request from
+	// another origin. The key is public and no credential is involved, so
+	// any origin may read it, whatever api.cors.allowed_origins says.
+	writer.Header().Set("Access-Control-Allow-Origin", "*")
+
 	// New Tailscale clients send a 'v' parameter to indicate the CurrentCapabilityVersion
 	capVer, err := parseCapabilityVersion(req)
 	if err != nil {
@@ -384,7 +389,7 @@ func NewAuthProviderWeb(h *Headscale, serverURL string) *AuthProviderWeb {
 // authPathURL builds an auth-flow URL of the form
 // "<serverURL>/<kind>/<id>".
 func authPathURL(serverURL, kind string, authID types.AuthID) string {
-	return fmt.Sprintf("%s/%s/%s", serverURL, kind, authID.String())
+	return fmt.Sprintf("%s/%s/%s", serverURL, kind, authID.Raw())
 }
 
 func (a *AuthProviderWeb) RegisterURL(authID types.AuthID) string {
@@ -408,7 +413,7 @@ func (a *AuthProviderWeb) AuthHandler(
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 
-	_, err = writer.Write([]byte(templates.AuthWeb(
+	_, err = writer.Write([]byte(templates.AuthWeb( //nolint:gosec // the ID is validated hex, and the template escapes
 		"Authentication check",
 		"Run the command below in the headscale server to approve this authentication request:",
 		"headscale auth approve --auth-id "+authID.String(),
@@ -467,7 +472,7 @@ func (a *AuthProviderWeb) RegisterHandler(
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 
-	_, err = writer.Write([]byte(templates.AuthWeb(
+	_, err = writer.Write([]byte(templates.AuthWeb( //nolint:gosec // the ID is validated hex, and the template escapes
 		"Node registration",
 		"Run the command below in the headscale server to add this node to your network:",
 		fmt.Sprintf("headscale auth register --auth-id %s --user USERNAME", authId.String()),

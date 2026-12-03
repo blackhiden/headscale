@@ -116,12 +116,13 @@ type RouteConfig struct {
 	HA HARouteConfig `koanf:"ha"`
 }
 
-// PreAuthKeysConfig contains configuration for pre-auth key lifecycle.
-type PreAuthKeysConfig struct {
-	// RevokedRetention is how long a revoked pre-auth key or OAuth client is
-	// kept retrievable before the background collector hard-deletes it. Keys
-	// still backing a node are kept until the node is deleted. A zero or
-	// negative duration disables the collector.
+// CredentialsConfig contains configuration for the end of auth keys, API keys
+// and OAuth clients.
+type CredentialsConfig struct {
+	// RevokedRetention is how long a revoked auth key, API key or OAuth client
+	// is kept readable, with its state revoked, before an hourly job removes
+	// it. An auth key that a node still refers to is kept until the node is
+	// deleted. A zero or negative duration keeps revoked records for ever.
 	RevokedRetention time.Duration `example:"\"720h\"" koanf:"revoked_retention"`
 }
 
@@ -215,9 +216,9 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 	// Node covers node key expiry, ephemeral nodes and subnet routes.
 	Node NodeConfig `koanf:"node"`
 
-	// PreAuthKeys covers the cleanup of revoked pre-auth keys. See
-	// [Pre authenticated key](https://headscale.net/stable/ref/registration/#pre-authenticated-key).
-	PreAuthKeys PreAuthKeysConfig `koanf:"preauth_keys"`
+	// Credentials covers the removal of revoked auth keys, API keys and
+	// OAuth clients.
+	Credentials CredentialsConfig `koanf:"credentials"`
 
 	// DERP is the DERP map: the relay servers clients use when they cannot
 	// connect directly, from `derp.urls`, `derp.paths` and the embedded
@@ -276,6 +277,10 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 	// NixOS they do not belong in `services.headscale.settings`. See
 	// [Remote control](https://headscale.net/stable/ref/api/#remote-control).
 	CLI CLIConfig `koanf:"cli"`
+
+	// API covers the HTTP APIs the server answers. See
+	// [API](https://headscale.net/stable/ref/api/).
+	API APIConfig `koanf:"api"`
 
 	// Tuning holds performance settings that rarely need changing.
 	Tuning Tuning `koanf:"tuning"`
@@ -418,8 +423,9 @@ type DNSChallengeConfig struct {
 	// lowercased on load, at every depth; two that differ only in case
 	// are an error. Any setting may be `file:<path>` to read it from a
 	// file; a non-string one, such as acme-dns `config`, is the JSON in it.
-	// `/debug/config` shows `name` and `file:` references; every other
-	// setting is `<redacted>`, as any may be a credential. See
+	// `headscale generate config --running` and `/debug/config`
+	// show `name` and `file:` references; every other setting is
+	// `<redacted>`, as any may be a credential. See
 	// [DNS-01 challenge provider](https://headscale.net/stable/ref/dns/#dns-01-challenge-provider)
 	// to set a provider up, acme-dns included, and to set it from
 	// environment variables.
@@ -540,8 +546,9 @@ type PostgresConfig struct {
 	User string `example:"\"headscale\"" koanf:"user"`
 
 	// Pass is the password, or `file:<path>` to read it from a file, read
-	// only when `database.type` is `postgres`. `/debug/config` shows a
-	// literal password as `<redacted>` and a `file:` reference as written.
+	// only when `database.type` is `postgres`. `headscale generate config
+	// --running` and `/debug/config` show a literal password as
+	// `<redacted>` and a `file:` reference as written.
 	Pass Secret `example:"\"file:/run/secrets/postgres_password\"" json:"-" koanf:"pass"`
 
 	// Ssl is the TLS mode: `true` keeps the driver's default `sslmode`,
@@ -732,8 +739,8 @@ type OIDCConfig struct {
 
 	// ClientSecret is the client secret from the provider, or
 	// `file:<path>` to read it from a file; required when `oidc.issuer` is
-	// set. `/debug/config` shows a literal secret as `<redacted>` and a
-	// `file:` reference as written.
+	// set. `headscale generate config --running` and `/debug/config` show a
+	// literal secret as `<redacted>` and a `file:` reference as written.
 	ClientSecret Secret `example:"\"file:/run/secrets/oidc_client_secret\"" json:"-" koanf:"client_secret"`
 
 	// Scope are the scopes requested; include `openid`.
@@ -887,6 +894,15 @@ type AutoUpdateConfig struct {
 	// chosen locally. Clients store the default they first see, so a
 	// later change reaches only new clients.
 	Enabled bool `koanf:"enabled"`
+
+	// CheckVersions reads the newest stable Tailscale client from
+	// https://pkgs.tailscale.com/stable/?mode=json at start and every six
+	// hours, for the `updateAvailable` of a node in the API. Set it to false
+	// for a server that must not call out, or that cannot reach the
+	// internet; `updateAvailable` is then always false.
+	// `disable_check_updates` is about Headscale's own version and does not
+	// change it.
+	CheckVersions bool `koanf:"check_versions"`
 }
 
 // CLIConfig is how the headscale CLI reaches the server: the local
@@ -905,6 +921,21 @@ type CLIConfig struct {
 
 	// Insecure skips TLS certificate verification of `cli.address`.
 	Insecure bool `koanf:"insecure"`
+}
+
+// APIConfig covers the HTTP APIs.
+type APIConfig struct {
+	// CORS is which web pages in a browser may call the API.
+	CORS CORSConfig `koanf:"cors"`
+}
+
+// CORSConfig lets a web UI on another origin call the API from a browser.
+type CORSConfig struct {
+	// AllowedOrigins are the origins, `scheme://host[:port]`, whose pages
+	// may call `/api/headscale/v0` and `/api/v2` from a browser. Empty sends
+	// no CORS headers. `*` is not accepted: this is an admin API.
+	// `/api/v1` never sends CORS headers.
+	AllowedOrigins []string `example:"[\"https://admin.example.com\"]" koanf:"allowed_origins"`
 }
 
 // PolicyConfig is where the access control policy (ACLs and grants) is
@@ -1021,7 +1052,7 @@ func (c *Config) AbsPath(p string) string {
 // values.
 var URLKeys = []string{
 	"server_url", "cli.address", "dns.nameservers.global", "dns.nameservers.split",
-	"tls.acme.url", "oidc.issuer", "derp.urls",
+	"tls.acme.url", "oidc.issuer", "derp.urls", "api.cors.allowed_origins",
 }
 
 // RedactedURLs returns c with the userinfo of the URLs that URLKeys hold

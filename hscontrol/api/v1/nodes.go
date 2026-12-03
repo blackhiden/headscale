@@ -1,3 +1,5 @@
+// TODO(0.33): remove with /api/v1.
+
 package apiv1
 
 import (
@@ -647,8 +649,10 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 			return nil, mapError("looking up user", err)
 		}
 
-		node, nodeChange, err := b.State.HandleNodeFromAuthPath(
+		node, _, nodeChange, err := b.State.HandleNodeFromAuthPathBy(
+			ctx,
 			registrationID,
+			nil,
 			types.UserID(user.ID),
 			nil,
 			util.RegisterMethodCLI,
@@ -666,6 +670,7 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 		return out, nil
 	})
 
+	// TODO(0.33): remove with /api/v1. No CLI calls it since 0.30.
 	huma.Register(api, huma.Operation{
 		OperationID: "backfillNodeIPs",
 		Method:      http.MethodPost,

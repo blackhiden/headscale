@@ -60,7 +60,7 @@ A secret takes the value itself or `file:<path>` to read it from a file, e.g.
 
 - Environment variables in the path are expanded.
 - Whitespace around the content of the file is trimmed, an empty file is an error.
-- `/debug/config` shows a literal secret as `<redacted>`.
+- `headscale generate config --running` and `/debug/config` show a literal secret as `<redacted>`.
 
 The secrets are [`database.postgres.pass`](#database.postgres.pass), [`oidc.client_secret`](#oidc.client_secret), [`cli.api_key`](#cli.api_key) and every setting of [`dns.challenge.provider`](#dns.challenge.provider), where a non-string one, such as acme-dns `config`, is the JSON in the file.
 
@@ -724,43 +724,47 @@ The maximum time to wait for a probe response before declaring a node unhealthy;
     services.headscale.settings.node.routes.ha.probe_timeout = "3s";
     ```
 
-## `preauth_keys` { #preauth_keys data-toc-label="preauth_keys" }
+## `credentials` { #credentials data-toc-label="credentials" }
 
-Covers the cleanup of revoked pre-auth keys. See [Pre authenticated key](registration.md#pre-authenticated-key).
+Covers the removal of revoked auth keys, API keys and OAuth clients.
 
-??? example "All `preauth_keys` keys and defaults"
+Replaces `preauth_keys` ([removed](#preauth_keys)).
+
+??? example "All `credentials` keys and defaults"
 
     ```yaml
-    preauth_keys:
+    credentials:
       revoked_retention: 168h
     ```
 
-### `preauth_keys.revoked_retention` { #preauth_keys.revoked_retention data-toc-label="revoked_retention" }
+### `credentials.revoked_retention` { #credentials.revoked_retention data-toc-label="revoked_retention" }
 
 - **Type:** [duration](#type-duration)
 - **Default:** `168h`
-- **Env:** `HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION`
+- **Env:** `HEADSCALE_CREDENTIALS_REVOKED_RETENTION`
 
-How long a revoked pre-auth key or OAuth client is kept retrievable before the background collector hard-deletes it. Keys still backing a node are kept until the node is deleted. A zero or negative duration disables the collector.
+How long a revoked auth key, API key or OAuth client is kept readable, with its state revoked, before an hourly job removes it. An auth key that a node still refers to is kept until the node is deleted. A zero or negative duration keeps revoked records for ever.
 
 === "YAML"
 
     ```yaml
-    preauth_keys:
+    credentials:
       revoked_retention: 720h
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_PREAUTH_KEYS_REVOKED_RETENTION=720h
+    export HEADSCALE_CREDENTIALS_REVOKED_RETENTION=720h
     ```
 
 === "NixOS"
 
     ```nix
-    services.headscale.settings.preauth_keys.revoked_retention = "720h";
+    services.headscale.settings.credentials.revoked_retention = "720h";
     ```
+
+Replaces `preauth_keys.revoked_retention` ([removed](#preauth_keys.revoked_retention)).
 
 ## `derp` { #derp data-toc-label="derp" }
 
@@ -1641,7 +1645,7 @@ Replaces `db_user` ([removed](#db_user)).
 - **Default:** `""`
 - **Env:** `HEADSCALE_DATABASE_POSTGRES_PASS`
 
-The password, or `file:<path>` to read it from a file, read only when [`database.type`](#database.type) is `postgres`. `/debug/config` shows a literal password as `<redacted>` and a `file:` reference as written.
+The password, or `file:<path>` to read it from a file, read only when [`database.type`](#database.type) is `postgres`. `headscale generate config --running` and `/debug/config` show a literal password as `<redacted>` and a `file:` reference as written.
 
 === "YAML"
 
@@ -2260,7 +2264,7 @@ The servers asked for the zone's nameservers, each an IP or host with an optiona
 - **Default:** `{}`
 - **Env:** `HEADSCALE_DNS_CHALLENGE_PROVIDER` ([JSON object](#env))
 
-The DNS provider that writes challenge records: `name` selects it, the other keys are its settings. Keys are lowercased on load, at every depth; two that differ only in case are an error. Any setting may be `file:<path>` to read it from a file; a non-string one, such as acme-dns `config`, is the JSON in it. `/debug/config` shows `name` and `file:` references; every other setting is `<redacted>`, as any may be a credential. See [DNS-01 challenge provider](dns.md#dns-01-challenge-provider) to set a provider up, acme-dns included, and to set it from environment variables.
+The DNS provider that writes challenge records: `name` selects it, the other keys are its settings. Keys are lowercased on load, at every depth; two that differ only in case are an error. Any setting may be `file:<path>` to read it from a file; a non-string one, such as acme-dns `config`, is the JSON in it. `headscale generate config --running` and `/debug/config` show `name` and `file:` references; every other setting is `<redacted>`, as any may be a credential. See [DNS-01 challenge provider](dns.md#dns-01-challenge-provider) to set a provider up, acme-dns included, and to set it from environment variables.
 
 | Provider     | Settings                                                    |
 | ------------ | ----------------------------------------------------------- |
@@ -2693,7 +2697,7 @@ The client ID from the provider; required when [`oidc.issuer`](#oidc.issuer) is 
 - **Default:** `""`
 - **Env:** `HEADSCALE_OIDC_CLIENT_SECRET`
 
-The client secret from the provider, or `file:<path>` to read it from a file; required when [`oidc.issuer`](#oidc.issuer) is set. `/debug/config` shows a literal secret as `<redacted>` and a `file:` reference as written.
+The client secret from the provider, or `file:<path>` to read it from a file; required when [`oidc.issuer`](#oidc.issuer) is set. `headscale generate config --running` and `/debug/config` show a literal secret as `<redacted>` and a `file:` reference as written.
 
 === "YAML"
 
@@ -3088,6 +3092,7 @@ The tailnet-wide default for client auto-updates.
     ```yaml
     auto_update:
       enabled: false
+      check_versions: true
     ```
 
 ### `auto_update.enabled` { #auto_update.enabled data-toc-label="enabled" }
@@ -3115,6 +3120,33 @@ Makes auto-update the default for clients that have not chosen locally. Clients 
 
     ```nix
     services.headscale.settings.auto_update.enabled = true;
+    ```
+
+### `auto_update.check_versions` { #auto_update.check_versions data-toc-label="check_versions" }
+
+- **Type:** [boolean](#type-boolean)
+- **Default:** `true`
+- **Env:** `HEADSCALE_AUTO_UPDATE_CHECK_VERSIONS`
+
+Reads the newest stable Tailscale client from https://pkgs.tailscale.com/stable/?mode=json at start and every six hours, for the `updateAvailable` of a node in the API. Set it to false for a server that must not call out, or that cannot reach the internet; `updateAvailable` is then always false. [`disable_check_updates`](#disable_check_updates) is about Headscale's own version and does not change it.
+
+=== "YAML"
+
+    ```yaml
+    auto_update:
+      check_versions: false
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_AUTO_UPDATE_CHECK_VERSIONS=false
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.auto_update.check_versions = false;
     ```
 
 ## `tailsql` { #tailsql data-toc-label="tailsql" }
@@ -3279,6 +3311,61 @@ Skips TLS certificate verification of [`cli.address`](#cli.address).
 
     ```shell
     export HEADSCALE_CLI_INSECURE=true
+    ```
+
+## `api` { #api data-toc-label="api" }
+
+Covers the HTTP APIs the server answers. See [API](api.md).
+
+??? example "All `api` keys and defaults"
+
+    ```yaml
+    api:
+      cors:
+        allowed_origins: []
+    ```
+
+### `api.cors` { #api.cors data-toc-label="cors" }
+
+Which web pages in a browser may call the API.
+
+??? example "All `api.cors` keys and defaults"
+
+    ```yaml
+    api:
+      cors:
+        allowed_origins: []
+    ```
+
+#### `api.cors.allowed_origins` { #api.cors.allowed_origins data-toc-label="allowed_origins" }
+
+- **Type:** [list of strings](#type-list)
+- **Default:** `[]`
+- **Env:** `HEADSCALE_API_CORS_ALLOWED_ORIGINS` ([space-separated or JSON array](#env))
+
+The origins, `scheme://host[:port]`, whose pages may call `/api/headscale/v0` and `/api/v2` from a browser. Empty sends no CORS headers. `*` is not accepted: this is an admin API. `/api/v1` never sends CORS headers.
+
+=== "YAML"
+
+    ```yaml
+    api:
+      cors:
+        allowed_origins:
+          - https://admin.example.com
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_API_CORS_ALLOWED_ORIGINS='["https://admin.example.com"]'
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.api.cors.allowed_origins = [
+      "https://admin.example.com"
+    ];
     ```
 
 ## `tuning` { #tuning data-toc-label="tuning" }
@@ -3539,6 +3626,8 @@ one logs a warning, each saying what to do instead, as the table does.
 | <span id="oidc.namespace"></span>`oidc.namespace`                                             | 0.30       | remove `oidc.namespace`; see the CHANGELOG for context                                                                                                                                                                                         |
 | <span id="oidc.strip_email_domain"></span>`oidc.strip_email_domain`                           | 0.26       | remove `oidc.strip_email_domain`; see the CHANGELOG for context                                                                                                                                                                                |
 | <span id="oidc.user"></span>`oidc.user`                                                       | 0.30       | remove `oidc.user`; see the CHANGELOG for context                                                                                                                                                                                              |
+| <span id="preauth_keys"></span>`preauth_keys`                                                 | 0.30       | move preauth_keys.revoked_retention to [`credentials.revoked_retention`](#credentials.revoked_retention)                                                                                                                                       |
+| <span id="preauth_keys.revoked_retention"></span>`preauth_keys.revoked_retention`             | 0.30       | use [`credentials.revoked_retention`](#credentials.revoked_retention)                                                                                                                                                                          |
 | <span id="private_key_path"></span>`private_key_path`                                         | 0.23       | use [`noise.private_key_path`](#noise.private_key_path)                                                                                                                                                                                        |
 | <span id="randomize_client_port"></span>`randomize_client_port`                               | 0.29       | set "randomizeClientPort": true at the top level of the policy file, or grant the cap per node via a "nodeAttrs" entry                                                                                                                         |
 | <span id="tls_cert_path"></span>`tls_cert_path`                                               | 0.30       | use [`tls.cert_path`](#tls.cert_path)                                                                                                                                                                                                          |

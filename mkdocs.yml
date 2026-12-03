@@ -202,6 +202,7 @@ nav:
       - DERP: ref/derp.md
       - API: ref/api.md
       - Extending Headscale: ref/extending.md
+      - Command line: ref/cli.md
       - Tags: ref/tags.md
       - Debug: ref/debug.md
       - Integration:
