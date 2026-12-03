@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	"github.com/juanfont/headscale/hscontrol/servertest"
-	"github.com/juanfont/headscale/hscontrol/types"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/hscontrol/servertest"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"

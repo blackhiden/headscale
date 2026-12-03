@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/client"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/client"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 )
 
 // A server's health, and who the key is, which the server refuses with a

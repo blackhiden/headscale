@@ -11,9 +11,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
-	"github.com/juanfont/headscale/cmdline/argtest"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmdline/argtest"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"pgregory.net/rapid"
 )
 

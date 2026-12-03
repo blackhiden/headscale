@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli"
-	"github.com/juanfont/headscale/cmdline/command"
+	"github.com/blackhiden/headscale/cmd/headscale/cli"
+	"github.com/blackhiden/headscale/cmdline/command"
 	"github.com/stretchr/testify/require"
 )
 

@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	lib "github.com/juanfont/headscale/cmdline/command"
-	"github.com/juanfont/headscale/cmdline/table"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	lib "github.com/blackhiden/headscale/cmdline/command"
+	"github.com/blackhiden/headscale/cmdline/table"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/oapi-codegen/nullable"
 )
 

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 )
 
 type completionIn struct {

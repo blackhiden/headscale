@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/policy"
-	"github.com/juanfont/headscale/hscontrol/state"
-	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	"github.com/blackhiden/headscale/hscontrol/policy"
+	"github.com/blackhiden/headscale/hscontrol/state"
+	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types/change"
 	"github.com/stretchr/testify/require"
 )
 
@@ -44,7 +44,7 @@ func TestRenameUserRefreshFails(t *testing.T) {
 	cfg.Policy.Mode = types.PolicyModeDB
 	cfg.Tuning.NodeStoreBatchTimeout = time.Millisecond
 
-	st, err := state.NewState(&cfg)
+	st, err := state.NewState(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = st.Close() })
 

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmdline/duration"
+	"github.com/blackhiden/headscale/cmdline/duration"
 )
 
 // ValueError is a value of --columns, --filter or --sort that the declaration

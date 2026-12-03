@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"tailscale.com/util/cmpver"
 )
 

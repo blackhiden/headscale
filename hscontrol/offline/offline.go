@@ -16,12 +16,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/juanfont/headscale/hscontrol/config"
-	hsdb "github.com/juanfont/headscale/hscontrol/db"
-	"github.com/juanfont/headscale/hscontrol/policy"
-	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
-	"github.com/juanfont/headscale/hscontrol/state"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	hsdb "github.com/blackhiden/headscale/hscontrol/db"
+	"github.com/blackhiden/headscale/hscontrol/policy"
+	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
+	"github.com/blackhiden/headscale/hscontrol/state"
+	"github.com/blackhiden/headscale/hscontrol/types"
 )
 
 // DB is the database of a stopped server, with its configuration.

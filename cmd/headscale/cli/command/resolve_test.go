@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	lib "github.com/juanfont/headscale/cmdline/command"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	lib "github.com/blackhiden/headscale/cmdline/command"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/require"
 )

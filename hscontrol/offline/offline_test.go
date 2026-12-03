@@ -8,11 +8,11 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/juanfont/headscale/hscontrol/config"
-	hsdb "github.com/juanfont/headscale/hscontrol/db"
-	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
-	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	hsdb "github.com/blackhiden/headscale/hscontrol/db"
+	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
+	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -57,7 +57,7 @@ func created(t *testing.T, dir string) {
 	l, err := config.Load(filepath.Join(dir, "config.yaml"), true, env(dir))
 	require.NoError(t, err)
 
-	d, err := hsdb.NewHeadscaleDatabase(l.Config)
+	d, err := hsdb.NewHeadscaleDatabase(t.Context(), l.Config)
 	require.NoError(t, err)
 	require.NoError(t, d.Close())
 }

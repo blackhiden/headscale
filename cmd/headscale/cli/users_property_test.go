@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
-	"github.com/juanfont/headscale/cmdline/argtest"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmdline/argtest"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"pgregory.net/rapid"
 )
 

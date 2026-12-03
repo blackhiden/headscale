@@ -17,13 +17,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/juanfont/headscale/client"
-	"github.com/juanfont/headscale/client/shape"
-	"github.com/juanfont/headscale/cmdline/command"
-	"github.com/juanfont/headscale/cmdline/table"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/client"
+	"github.com/blackhiden/headscale/client/shape"
+	"github.com/blackhiden/headscale/cmdline/command"
+	"github.com/blackhiden/headscale/cmdline/table"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	"github.com/blackhiden/headscale/hscontrol/types"
 )
 
 // API is the v0 client of a run: the generated client, which a command

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline/table"
 	"github.com/stretchr/testify/require"
 )
 

@@ -8,10 +8,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/juanfont/headscale/hscontrol/derp"
-	"github.com/juanfont/headscale/hscontrol/dns"
-	policyv2 "github.com/juanfont/headscale/hscontrol/policy/v2"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/derp"
+	"github.com/blackhiden/headscale/hscontrol/dns"
+	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
+	"github.com/blackhiden/headscale/hscontrol/types"
 )
 
 // ErrCheckFailed is a check of "headscale check all" with a line that is

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/juanfont/headscale/cmdline/reader"
+	"github.com/blackhiden/headscale/cmdline/reader"
 )
 
 // Completer is implemented by a type that offers its own words on Tab, for

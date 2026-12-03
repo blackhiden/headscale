@@ -17,8 +17,8 @@ import (
 var serveCmd = command.New(command.Spec[command.NoInput, command.NoOutput]{
 	Name:  "serve",
 	Short: "Run the control server",
-	Long: `Run the headscale control server until it gets SIGINT, SIGTERM or
-SIGQUIT, and exit 0 then.
+	Long: `Run the headscale control server until it gets SIGINT or SIGTERM, and
+exit 0 then. A second one ends it at once; SIGQUIT exits with a stack dump.
 
 The configuration is the file that --config or HEADSCALE_CONFIG names, or
 the first file found in /etc/headscale, $XDG_CONFIG_HOME/headscale,
@@ -93,6 +93,6 @@ func logLoadWarnings(l *config.Loaded) {
 func logNewerRelease(c command.Ctx, current string) {
 	if latest := newest(current, releases(c)); updateHint(current, latest) != "" {
 		log.Warn().
-			Msg("An updated version of Headscale has been found (" + latest + " vs. your current " + current + "). Check it out https://github.com/juanfont/headscale/releases")
+			Msg("An updated version of Headscale has been found (" + latest + " vs. your current " + current + "). Check it out https://github.com/blackhiden/headscale/releases")
 	}
 }

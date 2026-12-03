@@ -27,6 +27,8 @@ aradng
 arcticlampyrid
 arkie arkie
 arpitjain099
+azrikahar
+barnes-c
 bobelev
 c4software
 chibanglw

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/juanfont/headscale/integration/dockertestutil"
+	"github.com/blackhiden/headscale/integration/dockertestutil"
 )
 
 // This file holds the reusable building blocks for driving the Tailscale

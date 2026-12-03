@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline/table"
 	"pgregory.net/rapid"
 )
 

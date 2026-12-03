@@ -6,8 +6,8 @@ import (
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/juanfont/headscale/hscontrol/scope"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/scope"
+	"github.com/blackhiden/headscale/hscontrol/types"
 )
 
 // Tag is a tag of the policy or of a node. A tag is stored nowhere on its

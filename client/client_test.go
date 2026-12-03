@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/juanfont/headscale/client"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/client"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/stretchr/testify/require"
 )
 
@@ -260,15 +260,15 @@ func TestImports(t *testing.T) {
 		require.NoError(t, err)
 
 		for _, imp := range pkg.Imports {
-			if !strings.HasPrefix(imp, "github.com/juanfont/headscale/") {
+			if !strings.HasPrefix(imp, "github.com/blackhiden/headscale/") {
 				continue
 			}
 
 			require.Contains(
 				t,
 				[]string{
-					"github.com/juanfont/headscale/gen/client/headscale/v0",
-					"github.com/juanfont/headscale/client/shape",
+					"github.com/blackhiden/headscale/gen/client/headscale/v0",
+					"github.com/blackhiden/headscale/client/shape",
 				},
 				imp,
 				"%s imports %s", dir, imp,

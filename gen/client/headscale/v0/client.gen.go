@@ -1,6 +1,6 @@
 // Package clientv0 is the generated client of the Headscale API v0:
 // its operations, its types and its problems. A Go program calls the API
-// through github.com/juanfont/headscale/client, whose New returns this
+// through github.com/blackhiden/headscale/client, whose New returns this
 // client with the version check, the timeout of each request, the unix
 // socket and the refusal of redirects set up; it imports this package for
 // the types.
@@ -28,7 +28,7 @@ import (
 	jsontext "encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 
-	"github.com/juanfont/headscale/client/shape"
+	"github.com/blackhiden/headscale/client/shape"
 	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
 )

@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"syscall"
 
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline/table"
 )
 
 // CauseOf is the part of a dial, request or file error that says what was

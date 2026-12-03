@@ -4,9 +4,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
-	"github.com/juanfont/headscale/cmdline/table"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmdline/table"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 )
 
 var authGroup = command.Group{
@@ -52,6 +52,7 @@ var authKeyColumns = table.Columns[clientv0.AuthKey]{
 	{
 		Name:  "state",
 		Field: "state",
+		Tone:  func(k clientv0.AuthKey) table.Tone { return stateTone(k.State) },
 		Help:  "valid, used, expired or revoked",
 	},
 	{

@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/tailscale/hujson"
 )
 

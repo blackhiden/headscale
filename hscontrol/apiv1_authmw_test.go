@@ -22,7 +22,6 @@ import (
 
 	apiv1 "github.com/blackhiden/headscale/hscontrol/api/v1"
 	"github.com/danielgtaylor/huma/v2"
-	apiv1 "github.com/blackhiden/headscale/hscontrol/api/v1"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

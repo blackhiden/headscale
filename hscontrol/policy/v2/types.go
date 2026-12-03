@@ -19,7 +19,6 @@ import (
 	"github.com/blackhiden/headscale/hscontrol/derp"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util"
-	"github.com/go-json-experiment/json"
 	"github.com/tailscale/hujson"
 	"go4.org/netipx"
 	"tailscale.com/net/tsaddr"

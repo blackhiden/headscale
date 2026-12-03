@@ -26,9 +26,9 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
-	"github.com/juanfont/headscale/hscontrol/servertest"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/hscontrol/servertest"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/stretchr/testify/require"
 )
 
@@ -840,7 +840,7 @@ func TestImports(t *testing.T) {
 		`"fmt"`:      "a command returns what it prints; a message names an entity with table.Entity",
 		`"os"`:       "a command returns what it prints, and the builder exits",
 		`"net/http"`: "a command calls the server through command.API",
-		`"github.com/juanfont/headscale/cmdline"`: "only package command reads the parser",
+		`"github.com/blackhiden/headscale/cmdline"`: "only package command reads the parser",
 	}
 
 	files, err := filepath.Glob("*.go")
@@ -863,17 +863,17 @@ func TestImports(t *testing.T) {
 			// the policy commands take it.
 			server := strings.HasPrefix(
 				imp.Path.Value,
-				`"github.com/juanfont/headscale/hscontrol/`,
+				`"github.com/blackhiden/headscale/hscontrol/`,
 			) &&
 				!slices.Contains(
 					[]string{
-						`"github.com/juanfont/headscale/hscontrol/config"`,
-						`"github.com/juanfont/headscale/hscontrol/types"`,
+						`"github.com/blackhiden/headscale/hscontrol/config"`,
+						`"github.com/blackhiden/headscale/hscontrol/types"`,
 					},
 					imp.Path.Value,
 				)
 			if server &&
-				(name != "policy.go" || imp.Path.Value != `"github.com/juanfont/headscale/hscontrol/offline"`) {
+				(name != "policy.go" || imp.Path.Value != `"github.com/blackhiden/headscale/hscontrol/offline"`) {
 				t.Errorf(
 					"%s imports %s: a command reaches the server through command.API; only policy.go opens a stopped server's database, through offline",
 					name,
@@ -1011,7 +1011,7 @@ func TestOneRule(t *testing.T) {
 		gen := ""
 
 		for _, imp := range f.Imports {
-			if imp.Path.Value == `"github.com/juanfont/headscale/gen/client/headscale/v0"` {
+			if imp.Path.Value == `"github.com/blackhiden/headscale/gen/client/headscale/v0"` {
 				gen = "clientv0"
 				if imp.Name != nil {
 					gen = imp.Name.Name
@@ -1092,7 +1092,7 @@ func TestRootHelp(t *testing.T) {
 
 const rootHelp = `headscale is an open source implementation of the Tailscale control server
 
-Local commands (no server needed):
+Local commands:
 
   serve   Run the control server
   version   Print the version
@@ -1108,7 +1108,7 @@ Local commands (no server needed):
   generate man   Print the man page
   completion <shell>   Print the completion script of a shell
 
-Server commands (talk to a running headscale):
+Server commands:
 
   nodes list   List the nodes (alias: ls)
   nodes get <node>   Show one node

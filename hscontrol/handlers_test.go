@@ -90,7 +90,7 @@ func TestRegisterHandlerRendersQRForPendingRegistration(t *testing.T) {
 func TestVerifyHandler_SuccessSetsJSONContentType(t *testing.T) {
 	cfg := validConfig(t)
 
-	h, err := NewHeadscale(&cfg)
+	h, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = h.state.Close() })
 
@@ -379,28 +379,6 @@ func TestHealthHandler(t *testing.T) {
 	assert.Equal(t, "pass", resp.Status)
 }
 
-func TestReadyHandler(t *testing.T) {
-	app := createTestApp(t)
-	defer func() { require.NoError(t, app.state.Close()) }()
-
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ready", nil)
-	rr := httptest.NewRecorder()
-
-	app.ReadyHandler(rr, req)
-
-	assert.Equal(t, http.StatusOK, rr.Code)
-	assert.Equal(t, "application/json", rr.Header().Get("Content-Type"))
-
-	var resp struct {
-		Ready  bool   `json:"ready"`
-		Status string `json:"status"`
-	}
-
-	err := json.Unmarshal(rr.Body.Bytes(), &resp)
-	require.NoError(t, err)
-	assert.True(t, resp.Ready)
-	assert.Equal(t, "ready", resp.Status)
-}
 
 func TestVersionHandler(t *testing.T) {
 	app := createTestApp(t)
@@ -658,4 +636,26 @@ func TestWebAuthPagesCarryTheID(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code)
 		require.Contains(t, rec.Body.String(), path)
 	}
+}
+
+// TestReadyHandler: /ready fails while the server starts or drains, so a
+// load balancer sends it no new client, and passes in between. /health is
+// liveness and does not follow it.
+func TestReadyHandler(t *testing.T) {
+	app := createTestApp(t)
+
+	get := func() int {
+		rec := httptest.NewRecorder()
+		app.ReadyHandler(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ready", nil))
+
+		return rec.Code
+	}
+
+	assert.Equal(t, http.StatusServiceUnavailable, get(), "starting")
+
+	app.ready.Store(true)
+	assert.Equal(t, http.StatusOK, get(), "ready")
+
+	app.ready.Store(false)
+	assert.Equal(t, http.StatusServiceUnavailable, get(), "draining")
 }

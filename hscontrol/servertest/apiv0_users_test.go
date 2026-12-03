@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	"github.com/juanfont/headscale/hscontrol/servertest"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/hscontrol/servertest"
 	"github.com/stretchr/testify/require"
 )
 

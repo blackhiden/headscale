@@ -13,7 +13,7 @@ import (
 func TestServerStartupAfterHeadplaneRetirement(t *testing.T) {
 	cfg := validConfig(t)
 
-	app, err := NewHeadscale(&cfg)
+	app, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err, "server should start without Headplane config")
 	require.NotNil(t, app, "app should not be nil")
 	require.NotNil(t, app.state, "app state should be initialized")
@@ -27,7 +27,7 @@ func TestHeadplaneConfigDeprecatedButPreserved(t *testing.T) {
 		Password: "legacy-password-ignored",
 	}
 
-	app, err := NewHeadscale(&cfg)
+	app, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err, "server should start even with legacy Headplane.Password")
 	require.NotNil(t, app)
 
@@ -41,7 +41,7 @@ func TestHeadplaneConfigDeprecatedButPreserved(t *testing.T) {
 func TestLegacyTablesPreserved(t *testing.T) {
 	cfg := validConfig(t)
 
-	app, err := NewHeadscale(&cfg)
+	app, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err)
 	require.NotNil(t, app)
 

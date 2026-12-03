@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/juanfont/headscale/cmdline"
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline/table"
 )
 
 // Reference is the reference page of the tree that runs, in Markdown: what
@@ -340,6 +340,11 @@ func (t *Tree) reference() string {
 
 	for i, lines := range t.trees(p, false) {
 		fmt.Fprintf(&b, "### %s\n\n", p.sections[i].heading)
+
+		if n := p.sections[i].note; n != "" {
+			fmt.Fprintf(&b, "%s\n\n", n)
+		}
+
 		fence(&b, "text", lines)
 	}
 
@@ -620,6 +625,11 @@ func (t *Tree) man() string {
 	// ASCII branches: not every man runs preconv.
 	for i, lines := range t.trees(p, true) {
 		fmt.Fprintf(&b, ".SS \"%s\"\n", roff(p.sections[i].heading))
+
+		if n := p.sections[i].note; n != "" {
+			fmt.Fprintf(&b, "%s\n", fill(roff(n)))
+		}
+
 		noFill(&b, strings.Join(lines, "\n"))
 	}
 

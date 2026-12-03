@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blackhiden/headscale/hscontrol/capver"
 	"github.com/blackhiden/headscale/hscontrol/db"
 	"github.com/blackhiden/headscale/hscontrol/dns"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
@@ -34,6 +35,7 @@ import (
 	"tailscale.com/tailcfg"
 	"tailscale.com/tailcfg/nodecap"
 	"tailscale.com/types/dnstype"
+	"tailscale.com/types/netmap"
 	"tailscale.com/types/views"
 )
 
@@ -384,7 +386,7 @@ func TestBuildFromChangeFiltersPeerPatchesByVisibility(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user1 := database.CreateUserForTest("u1")
@@ -394,7 +396,7 @@ func TestBuildFromChangeFiltersPeerPatchesByVisibility(t *testing.T) {
 	n2 := database.CreateRegisteredNodeForTest(user2, "n2")
 	require.NoError(t, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -468,7 +470,7 @@ func TestBuildFromChangeFiltersUserProfilesByVisibility(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user1 := database.CreateUserForTest("u1")
@@ -477,7 +479,7 @@ func TestBuildFromChangeFiltersUserProfilesByVisibility(t *testing.T) {
 	n2 := database.CreateRegisteredNodeForTest(user2, "n2")
 	require.NoError(t, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -551,7 +553,7 @@ func TestBuildFromChangeVisibilityMatchesFullMap(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user1 := database.CreateUserForTest("u1")
@@ -561,7 +563,7 @@ func TestBuildFromChangeVisibilityMatchesFullMap(t *testing.T) {
 	n2 := database.CreateRegisteredNodeForTest(user2, "n2")
 	require.NoError(t, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -761,7 +763,7 @@ func TestFullMapResponseSurvivesPeerWithInvalidData(t *testing.T) {
 				},
 			}
 
-			database, err := db.NewHeadscaleDatabase(cfg)
+			database, err := db.NewHeadscaleDatabaseShared(t.Context(), cfg)
 			require.NoError(t, err)
 
 			user := database.CreateUserForTest("u1")
@@ -776,7 +778,7 @@ func TestFullMapResponseSurvivesPeerWithInvalidData(t *testing.T) {
 				Update(tt.column, tt.value).Error)
 			require.NoError(t, database.Close())
 
-			s, err := state.NewState(cfg)
+			s, err := state.NewState(t.Context(), cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = s.Close() })
 
@@ -862,7 +864,7 @@ func TestPeerCarriesOwnCapabilityVersion(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -874,7 +876,7 @@ func TestPeerCarriesOwnCapabilityVersion(t *testing.T) {
 
 	require.NoError(t, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1121,7 +1123,7 @@ func TestBackfillNodeIPsReachesBackfilledNode(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -1132,7 +1134,7 @@ func TestBackfillNodeIPsReachesBackfilledNode(t *testing.T) {
 	require.NoError(t, database.DB.Model(&types.Node{}).Where("1 = 1").Update("host_info", "{}").Error)
 	require.NoError(t, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1196,7 +1198,7 @@ func TestFailedExpiryOfPrimaryAnnouncesBackup(t *testing.T) {
 
 	route := netip.MustParsePrefix("10.77.0.0/24")
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -1210,7 +1212,7 @@ func TestFailedExpiryOfPrimaryAnnouncesBackup(t *testing.T) {
 
 	require.NoError(t, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1286,7 +1288,7 @@ func TestGenerateMapResponseDebugOnlyOnFullMaps(t *testing.T) {
 		},
 	}
 
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(t.Context(), cfg)
 	require.NoError(t, err)
 
 	user := database.CreateUserForTest("u1")
@@ -1294,7 +1296,7 @@ func TestGenerateMapResponseDebugOnlyOnFullMaps(t *testing.T) {
 	n2 := database.CreateRegisteredNodeForTest(user, "n2")
 	require.NoError(t, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(t.Context(), cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 
@@ -1955,7 +1957,7 @@ func capMapsMapperFixture(tb testing.TB, n int, attrs string) (*mapper, []types.
 			NodeStoreBatchTimeout: state.TestBatchTimeout,
 		},
 	}
-	database, err := db.NewHeadscaleDatabase(cfg)
+	database, err := db.NewHeadscaleDatabaseShared(tb.Context(), cfg)
 	require.NoError(tb, err)
 
 	user := database.CreateUserForTest("capuser")
@@ -1987,7 +1989,7 @@ func capMapsMapperFixture(tb testing.TB, n int, attrs string) (*mapper, []types.
 	require.NoError(tb, err)
 	require.NoError(tb, database.Close())
 
-	s, err := state.NewState(cfg)
+	s, err := state.NewState(tb.Context(), cfg)
 	require.NoError(tb, err)
 	tb.Cleanup(func() { require.NoError(tb, s.Close()) })
 	s.SetDERPMap(&tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{}})
@@ -2171,4 +2173,97 @@ func BenchmarkBuildTailPeersCapMaps(b *testing.B) {
 			})
 		}
 	}
+}
+
+// TestBuildFromChangeRepeatedPeerMutationsReachMagicsock covers clients v1.86
+// to v1.94: on a patch-only response they hand magicsock only the first
+// mutation per peer (tailscale/tailscale#16271, reverted in dc1d811d48), so an
+// endpoints patch followed by a DERP patch for the same peer, as
+// [change.CoalescePeerDeltas] folds them, left the peer without a home DERP.
+func TestBuildFromChangeRepeatedPeerMutationsReachMagicsock(t *testing.T) {
+	tmp := t.TempDir()
+
+	p4 := netip.MustParsePrefix("100.64.0.0/10")
+	p6 := netip.MustParsePrefix("fd7a:115c:a1e0::/48")
+
+	cfg := &types.Config{
+		Database: types.DatabaseConfig{
+			Type:   types.DatabaseSqlite,
+			Sqlite: types.SqliteConfig{Path: tmp + "/h.db", WriteAheadLog: true},
+		},
+		Prefixes:  types.PrefixesConfig{V4: &p4, V6: &p6, Allocation: types.IPAllocationStrategySequential},
+		DNSConfig: types.DNSConfig{BaseDomain: "headscale.test"},
+		Policy:    types.PolicyConfig{Mode: types.PolicyModeDB},
+		DERP: types.DERPConfig{
+			DERPMap: &tailcfg.DERPMap{
+				Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{999: {RegionID: 999}},
+			},
+		},
+		Tuning: types.Tuning{
+			NodeStoreBatchSize:    state.TestBatchSize,
+			NodeStoreBatchTimeout: state.TestBatchTimeout,
+		},
+	}
+
+	database, err := db.NewHeadscaleDatabase(cfg)
+	require.NoError(t, err)
+
+	user := database.CreateUserForTest("u1")
+	observer := database.CreateRegisteredNodeForTest(user, "observer")
+	peer := database.CreateRegisteredNodeForTest(user, "peer")
+
+	endpoints := []netip.AddrPort{netip.MustParseAddrPort("172.18.0.10:41641")}
+	peer.Endpoints = endpoints
+	peer.Hostinfo = &tailcfg.Hostinfo{NetInfo: &tailcfg.NetInfo{PreferredDERP: 999}}
+	require.NoError(t, database.DB.Save(peer).Error)
+	require.NoError(t, database.Close())
+
+	s, err := state.NewState(cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	_, err = s.SetPolicy([]byte(`{"acls":[{"action":"accept","src":["*"],"dst":["*:*"]}]}`))
+	require.NoError(t, err)
+
+	m := &mapper{state: s, cfg: cfg}
+
+	c := change.EndpointOrDERPUpdate(&tailcfg.PeerChange{NodeID: peer.ID.NodeID(), Endpoints: endpoints}).
+		Merge(change.EndpointOrDERPUpdate(&tailcfg.PeerChange{NodeID: peer.ID.NodeID(), DERPRegion: 999}))
+
+	for _, ver := range []string{"v1.86", "v1.94"} {
+		t.Run(ver, func(t *testing.T) {
+			resp, err := m.buildFromChange(observer.ID, capver.CapabilityVersion(ver), &c)
+			require.NoError(t, err)
+			require.NotNil(t, resp)
+
+			muts, delta := netmap.MutationsFromMapResponse(resp, time.Now())
+			if !delta {
+				// A full netmap rebuild hands magicsock every peer whole.
+				i := slices.IndexFunc(resp.PeersChanged, func(n *tailcfg.Node) bool { return n.ID == peer.ID.NodeID() })
+				require.GreaterOrEqual(t, i, 0, "peer neither patched nor resent")
+				assert.Equal(t, 999, resp.PeersChanged[i].HomeDERP)
+				assert.Equal(t, endpoints, resp.PeersChanged[i].Endpoints)
+
+				return
+			}
+
+			seen := map[tailcfg.NodeID]bool{}
+
+			for _, mut := range muts {
+				switch mut.(type) {
+				case netmap.NodeMutationDERPHome, netmap.NodeMutationEndpoints:
+					assert.False(t, seen[mut.NodeIDBeingMutated()],
+						"%s drops %T for peer %d: magicsock sees only the first", ver, mut, mut.NodeIDBeingMutated())
+					seen[mut.NodeIDBeingMutated()] = true
+				}
+			}
+		})
+	}
+
+	t.Run("current", func(t *testing.T) {
+		resp, err := m.buildFromChange(observer.ID, tailcfg.CurrentCapabilityVersion, &c)
+		require.NoError(t, err)
+		assert.Empty(t, resp.PeersChanged, "unaffected clients keep the cheap patches")
+		assert.Len(t, resp.PeersChangedPatch, 2)
+	})
 }

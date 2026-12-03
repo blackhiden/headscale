@@ -19,12 +19,12 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/go-chi/chi/v5"
-	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/policy"
-	"github.com/juanfont/headscale/hscontrol/scope"
-	"github.com/juanfont/headscale/hscontrol/state"
-	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	"github.com/blackhiden/headscale/hscontrol/policy"
+	"github.com/blackhiden/headscale/hscontrol/scope"
+	"github.com/blackhiden/headscale/hscontrol/state"
+	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types/change"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -46,7 +46,7 @@ func newBackend(tb testing.TB, opts ...func(*types.Config)) Backend {
 		o(&cfg)
 	}
 
-	st, err := state.NewState(&cfg)
+	st, err := state.NewState(tb.Context(), &cfg)
 	require.NoError(tb, err)
 	tb.Cleanup(func() { _ = st.Close() })
 

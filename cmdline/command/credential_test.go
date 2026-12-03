@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline/table"
 	"github.com/stretchr/testify/require"
 )
 

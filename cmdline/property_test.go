@@ -12,8 +12,8 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/juanfont/headscale/cmdline/argtest"
-	"github.com/juanfont/headscale/cmdline/reader"
+	"github.com/blackhiden/headscale/cmdline/argtest"
+	"github.com/blackhiden/headscale/cmdline/reader"
 	"pgregory.net/rapid"
 )
 

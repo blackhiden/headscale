@@ -1687,7 +1687,8 @@ func setDNSTestApp(t *testing.T) (*Headscale, *dnstest.Provider) {
 
 	provider := &dnstest.Provider{}
 	app.challenges = dns.NewChallenges(provider, setDNSZone, nil, 0)
-	t.Cleanup(app.challenges.Close)
+
+	t.Cleanup(func() { app.challenges.Close(context.Background()) })
 
 	return app, provider
 }
@@ -1952,7 +1953,7 @@ func TestSetDNSHandlerProviderErrors(t *testing.T) {
 	renamed.Name = "_acme-challenge.renamed." + setDNSZone
 	assert.Equal(t, http.StatusTooManyRequests, setDNS(t, ns, renamed).Code)
 
-	app.challenges.Close()
+	app.challenges.Close(t.Context())
 	assert.Equal(t, http.StatusServiceUnavailable, setDNS(t, ns, renamed).Code)
 }
 
@@ -2639,4 +2640,46 @@ func TestC2NResponseHandler_BrokenBody(t *testing.T) {
 	ns.C2NResponseHandler(rec, req)
 
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+// TestTunnelsCloseWaitsForHandlers: closing the tunnels waits for the
+// requests already running on them, which may write state, and refuses new
+// ones, so none outlives Serve.
+func TestTunnelsCloseWaitsForHandlers(t *testing.T) {
+	var tun tunnels
+
+	entered, release := make(chan struct{}), make(chan struct{})
+	h := tun.handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(entered)
+		<-release
+	}))
+
+	go h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+
+	<-entered
+
+	closed := make(chan struct{})
+
+	go func() {
+		tun.closeAll(t.Context())
+		close(closed)
+	}()
+
+	select {
+	case <-closed:
+		t.Fatal("closeAll returned while a handler ran")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	close(release)
+
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("closeAll did not return after the handler ended")
+	}
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
 }

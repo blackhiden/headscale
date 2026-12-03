@@ -5,9 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/netip"
 	"net/url"
 	"runtime"
@@ -3429,7 +3427,7 @@ func createTestApp(t *testing.T, options ...func(*types.Config)) *Headscale {
 		option(&cfg)
 	}
 
-	app, err := NewHeadscale(&cfg)
+	app, err := NewHeadscale(t.Context(), &cfg)
 	require.NoError(t, err)
 
 	// Each close is registered as its part is made, so the parts close in
@@ -3450,29 +3448,6 @@ func createTestApp(t *testing.T, options ...func(*types.Config)) *Headscale {
 	return app
 }
 
-// httpResult is one HTTP exchange captured for comparison.
-type httpResult struct {
-	status int
-	body   []byte
-}
-
-func callHandler(handler http.Handler, method, path string, body []byte) httpResult {
-	var reader io.Reader
-	if body != nil {
-		reader = bytes.NewReader(body)
-	}
-
-	req := httptest.NewRequestWithContext(context.Background(), method, path, reader)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-
-	return httpResult{status: rec.Code, body: rec.Body.Bytes()}
-}
-
 // TestCreateTestAppStops: once a test that made an app ends, the app's node
 // store writer, map batcher and database pool have stopped, whatever the
 // test left in app.state; an app left running costs the tests after it a
@@ -3489,7 +3464,10 @@ func TestCreateTestAppStops(t *testing.T) {
 		{"its state swapped for one the test closes", func(t *testing.T, app *Headscale) {
 			t.Helper()
 
-			st, err := state.NewState(app.cfg)
+			// One state per database: the first lets go before the reopen.
+			require.NoError(t, app.state.Close())
+
+			st, err := state.NewState(t.Context(), app.cfg)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = st.Close() })
 

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -50,7 +51,7 @@ database:
 	l, err := config.Load(configPath, true, os.Environ())
 	require.NoError(t, err)
 	require.NoError(t, config.Validate(l.Config))
-	hsdb, err := NewHeadscaleDatabase(l.Config)
+	hsdb, err := NewHeadscaleDatabase(t.Context(), l.Config)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, hsdb.Close()) })
 
@@ -584,7 +585,7 @@ func dbForTestWithPath(t *testing.T, sqlFilePath string) *HSDatabase {
 		}
 	}
 
-	db, err := NewHeadscaleDatabase(
+	db, err := NewHeadscaleDatabase(t.Context(),
 		&types.Config{
 			Database: types.DatabaseConfig{
 				Type: "sqlite3",
@@ -643,7 +644,7 @@ func TestSQLiteMigrationDanglingCredentialOwner(t *testing.T) {
 
 	require.NoError(t, raw.Close())
 
-	hsdb, err := NewHeadscaleDatabase(&types.Config{
+	hsdb, err := NewHeadscaleDatabase(t.Context(), &types.Config{
 		Database: types.DatabaseConfig{
 			Type:   "sqlite3",
 			Sqlite: types.SqliteConfig{Path: dbPath},
@@ -689,7 +690,7 @@ func TestSQLiteMigrationToCredentialsIsAtomic(t *testing.T) {
 		Policy: types.PolicyConfig{Mode: types.PolicyModeDB},
 	}
 
-	_, err = NewHeadscaleDatabase(cfg)
+	_, err = NewHeadscaleDatabase(t.Context(), cfg)
 	require.Error(t, err)
 
 	var paks, nodes int
@@ -702,7 +703,7 @@ func TestSQLiteMigrationToCredentialsIsAtomic(t *testing.T) {
 	_, err = raw.ExecContext(context.Background(), `DROP INDEX idx_nodes_auth_key_id`)
 	require.NoError(t, err)
 
-	hsdb, err := NewHeadscaleDatabase(cfg)
+	hsdb, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	pak, err := hsdb.GetPreAuthKeyByID(1)
@@ -723,7 +724,7 @@ func TestSQLiteMigrationAddsCreatedByToken(t *testing.T) {
 		Policy: types.PolicyConfig{Mode: types.PolicyModeDB},
 	}
 
-	hsdb, err := NewHeadscaleDatabase(cfg)
+	hsdb, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	pak, err := hsdb.CreatePreAuthKey(nil, true, false, nil, []string{"tag:ci"})
@@ -743,7 +744,7 @@ func TestSQLiteMigrationAddsCreatedByToken(t *testing.T) {
 		require.NoError(t, err, stmt)
 	}
 
-	hsdb, err = NewHeadscaleDatabase(cfg)
+	hsdb, err = NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	got, err := hsdb.GetPreAuthKeyByID(pak.ID)
@@ -786,7 +787,7 @@ func TestSQLiteRejectsPre029Database(t *testing.T) {
 			}
 			before := schema()
 
-			_, err = NewHeadscaleDatabase(&types.Config{
+			_, err = NewHeadscaleDatabase(t.Context(), &types.Config{
 				Database: types.DatabaseConfig{
 					Type:   "sqlite3",
 					Sqlite: types.SqliteConfig{Path: dbPath},
@@ -832,7 +833,7 @@ func TestSQLiteAllTestdataMigrations(t *testing.T) {
 			err := createSQLiteFromSQLFile(schemaPath, dbPath)
 			require.NoError(t, err)
 
-			_, err = NewHeadscaleDatabase(
+			_, err = NewHeadscaleDatabase(t.Context(),
 				&types.Config{
 					Database: types.DatabaseConfig{
 						Type: "sqlite3",
@@ -970,7 +971,7 @@ func TestHeadplaneIndexNormalization(t *testing.T) {
 	dbPath := t.TempDir() + "/headscale_test.db"
 	cfg := sqliteTestConfig(dbPath)
 
-	hsdb, err := NewHeadscaleDatabase(cfg)
+	hsdb, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 	require.NoError(t, hsdb.Close())
 
@@ -990,7 +991,7 @@ func TestHeadplaneIndexNormalization(t *testing.T) {
 
 	require.NoError(t, raw.Close())
 
-	hsdb, err = NewHeadscaleDatabase(cfg)
+	hsdb, err = NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	defer hsdb.Close()
@@ -1023,7 +1024,7 @@ func TestSQLiteMigrationKeepsPreAuthKeySequence(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, raw.Close())
 
-	hsdb, err := NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+	hsdb, err := NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 	require.NoError(t, err)
 
 	pak, err := hsdb.CreatePreAuthKey(nil, false, false, nil, []string{"tag:x"})
@@ -1043,7 +1044,7 @@ func TestRevokedKeysBackingNodesSurviveCollection(t *testing.T) {
 
 	require.NoError(t, createSQLiteFromSQLFile("testdata/sqlite/headscale_0.29.3_dump.sql", dbPath))
 
-	hsdb, err := NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+	hsdb, err := NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 	require.NoError(t, err)
 
 	unused, err := hsdb.CreatePreAuthKey(nil, false, false, nil, []string{"tag:x"})
@@ -1059,7 +1060,7 @@ func TestRevokedKeysBackingNodesSurviveCollection(t *testing.T) {
 
 	require.NoError(t, hsdb.Close())
 
-	hsdb, err = NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+	hsdb, err = NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 	require.NoError(t, err)
 
 	ephemeral, err := hsdb.ListEphemeralNodes()
@@ -1082,13 +1083,13 @@ func TestNodeEphemeralMigrationRerunKeepsFlags(t *testing.T) {
 
 	require.NoError(t, createSQLiteFromSQLFile("testdata/sqlite/headscale_0.29.3_dump.sql", dbPath))
 
-	hsdb, err := NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+	hsdb, err := NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 	require.NoError(t, err)
 	require.NoError(t, hsdb.DB.Exec(`UPDATE nodes SET ephemeral = false WHERE id = 3`).Error)
 	require.NoError(t, hsdb.DB.Exec(`DELETE FROM migrations WHERE id = '202610211300-node-ephemeral'`).Error)
 	require.NoError(t, hsdb.Close())
 
-	hsdb, err = NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+	hsdb, err = NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 	require.NoError(t, err)
 
 	ephemeral, err := hsdb.ListEphemeralNodes()
@@ -1104,12 +1105,12 @@ func TestInterruptedInitSchemaRecovers(t *testing.T) {
 	t.Run("sqlite", func(t *testing.T) {
 		dbPath := t.TempDir() + "/headscale_test.db"
 
-		hsdb, err := NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+		hsdb, err := NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 		require.NoError(t, err)
 		require.NoError(t, hsdb.DB.Exec(`DELETE FROM migrations`).Error)
 		require.NoError(t, hsdb.Close())
 
-		hsdb, err = NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+		hsdb, err = NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 		require.NoError(t, err)
 
 		_, _, err = hsdb.CreateAPIKey(nil)
@@ -1193,7 +1194,7 @@ func TestSQLiteWriteAheadLog(t *testing.T) {
 		cfg := sqliteTestConfig(path)
 		cfg.Database.Sqlite.WriteAheadLog = wal
 
-		hsdb, err := NewHeadscaleDatabase(cfg)
+		hsdb, err := NewHeadscaleDatabase(t.Context(), cfg)
 		require.NoError(t, err)
 
 		var (
@@ -1234,7 +1235,7 @@ func TestLastControlAddressMigration(t *testing.T) {
 		Policy: types.PolicyConfig{Mode: types.PolicyModeDB},
 	}
 
-	database, err := NewHeadscaleDatabase(cfg)
+	database, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err, "a fresh database must match schema.sql")
 	require.True(t, database.DB.Migrator().HasColumn(&types.Node{}, "last_control_address"))
 
@@ -1253,7 +1254,7 @@ func TestLastControlAddressMigration(t *testing.T) {
 	require.False(t, database.DB.Migrator().HasColumn(&types.Node{}, "last_control_address"))
 	require.NoError(t, database.Close())
 
-	upgraded, err := NewHeadscaleDatabase(cfg)
+	upgraded, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err, "a database without last_control_address must upgrade")
 	t.Cleanup(func() { _ = upgraded.Close() })
 
@@ -1294,7 +1295,7 @@ func expiryBackends(t *testing.T, fn func(t *testing.T, b expiryBackend)) {
 
 		fn(t, expiryBackend{
 			open: func() (*HSDatabase, error) {
-				return NewHeadscaleDatabase(&types.Config{
+				return NewHeadscaleDatabase(t.Context(), &types.Config{
 					Database: types.DatabaseConfig{Type: types.DatabaseSqlite, Sqlite: types.SqliteConfig{Path: path}},
 					Policy:   types.PolicyConfig{Mode: types.PolicyModeDB},
 				})
@@ -1330,7 +1331,7 @@ func expiryBackends(t *testing.T, fn func(t *testing.T, b expiryBackend)) {
 				pass, _ := u.User.Password()
 				port, _ := strconv.Atoi(u.Port())
 
-				return NewHeadscaleDatabase(&types.Config{
+				return NewHeadscaleDatabase(t.Context(), &types.Config{
 					Database: types.DatabaseConfig{
 						Type: types.DatabasePostgres,
 						Postgres: types.PostgresConfig{
@@ -1502,7 +1503,7 @@ func TestCreatedByUserMigration(t *testing.T) {
 			dbPath := t.TempDir() + "/headscale_test.db"
 
 			return func() *HSDatabase {
-				hsdb, err := NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+				hsdb, err := NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 				require.NoError(t, err)
 
 				return hsdb
@@ -1590,7 +1591,7 @@ func stoppedDB(t *testing.T, wal bool) *types.Config {
 	cfg := sqliteTestConfig(filepath.Join(t.TempDir(), "headscale.db"))
 	cfg.Database.Sqlite.WriteAheadLog = wal
 
-	d, err := NewHeadscaleDatabase(cfg)
+	d, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 	d.CreateRegisteredNodeForTest(d.CreateUserForTest("bob"), "laptop")
 	_, err = d.SetPolicy("{}")
@@ -1609,7 +1610,7 @@ func stoppedDB(t *testing.T, wal bool) *types.Config {
 func crashed(t *testing.T, cfg *types.Config) *types.Config {
 	t.Helper()
 
-	d, err := NewHeadscaleDatabase(cfg)
+	d, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	sqlDB, err := d.DB.DB()
@@ -1669,7 +1670,7 @@ func policyIn(t *testing.T, cfg *types.Config) string {
 
 	c := crashedCopy(t, cfg)
 
-	d, err := NewHeadscaleDatabase(c)
+	d, err := NewHeadscaleDatabase(t.Context(), c)
 	require.NoError(t, err)
 
 	defer d.Close()
@@ -1790,6 +1791,11 @@ func TestOpenAsIs(t *testing.T) {
 
 				entries, err := os.ReadDir(filepath.Dir(cfg.SQLitePath()))
 				require.NoError(t, err)
+
+				// The server's lock file stays by design; see lockSQLite.
+				entries = slices.DeleteFunc(entries, func(e os.DirEntry) bool {
+					return e.Name() == filepath.Base(cfg.SQLitePath())+".lock"
+				})
 				require.Len(t, entries, 1, "a write left files beside the database")
 
 				d, err = OpenAsIs(cfg, true)
@@ -1946,7 +1952,7 @@ func TestPostgresOpenAsIs(t *testing.T) {
 
 	cfg := postgresTestConfig(newPostgresDBForTest(t))
 
-	hsdb, err := NewHeadscaleDatabase(cfg)
+	hsdb, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 	_, err = hsdb.SetPolicy("{}")
 	require.NoError(t, err)
@@ -1964,7 +1970,7 @@ func TestPostgresOpenAsIs(t *testing.T) {
 	require.ErrorContains(t, err, "read-only transaction")
 	require.NoError(t, d.Close())
 
-	server, err := NewHeadscaleDatabase(cfg)
+	server, err := NewHeadscaleDatabase(t.Context(), cfg)
 	require.NoError(t, err)
 
 	// A server holds its connections; the test's config keeps none idle.
@@ -2023,7 +2029,7 @@ func hold(path string) int {
 	cfg := sqliteTestConfig(path)
 	cfg.Database.Sqlite.WriteAheadLog = true
 
-	d, err := NewHeadscaleDatabase(cfg)
+	d, err := NewHeadscaleDatabase(context.Background(), cfg)
 	if err != nil {
 		panic(err)
 	}
@@ -2088,7 +2094,7 @@ func TestCredentialFirstUsedMigration(t *testing.T) {
 			dbPath := t.TempDir() + "/headscale_test.db"
 
 			return func() *HSDatabase {
-				hsdb, err := NewHeadscaleDatabase(sqliteTestConfig(dbPath))
+				hsdb, err := NewHeadscaleDatabase(t.Context(), sqliteTestConfig(dbPath))
 				require.NoError(t, err)
 
 				return hsdb

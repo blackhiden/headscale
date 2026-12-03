@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/policy"
-	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/types/change"
-	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	"github.com/blackhiden/headscale/hscontrol/policy"
+	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types/change"
+	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sync/errgroup"
@@ -39,7 +39,7 @@ func eachDatabaseWith(t *testing.T, tune func(*types.Config), test func(t *testi
 		t.Helper()
 		tune(cfg)
 
-		s, err := NewState(cfg)
+		s, err := NewState(t.Context(), cfg)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = s.Close() })
 
@@ -595,7 +595,7 @@ func (failingUsersPM) SetUsers([]types.User) (bool, bool, error) {
 // committed is logged, not answered: the delete happened, and its answer
 // is what it removed.
 func TestDeleteUserAfterTheCommit(t *testing.T) {
-	s, err := NewState(persistTestConfig(t.TempDir() + "/headscale.db"))
+	s, err := NewState(t.Context(), persistTestConfig(t.TempDir()+"/headscale.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 

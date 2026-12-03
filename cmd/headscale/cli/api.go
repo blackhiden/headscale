@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
-	"github.com/juanfont/headscale/cmdline/table"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmdline/table"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 )
 
 var apiGroup = command.Group{
@@ -173,6 +173,7 @@ var apiKeyColumns = table.Columns[clientv0.APIKey]{
 	{
 		Name:  "state",
 		Field: "state",
+		Tone:  func(k clientv0.APIKey) table.Tone { return stateTone(k.State) },
 		Help:  "valid, expired or revoked",
 	},
 	//nolint:goconst // a column is named as its field
@@ -400,6 +401,7 @@ var oauthClientColumns = table.Columns[clientv0.OAuthClient]{
 	{
 		Name:  "state",
 		Field: "state",
+		Tone:  func(o clientv0.OAuthClient) table.Tone { return stateTone(o.State) },
 		Help:  "valid or revoked",
 	},
 }
@@ -578,3 +580,13 @@ fails.`,
 		},
 	},
 )
+
+// stateTone is the colour of a credential's state: valid green, and red
+// for one that no longer works (expired, used, revoked).
+func stateTone[S ~string](s S) table.Tone {
+	if s == "valid" {
+		return table.Green
+	}
+
+	return table.Red
+}

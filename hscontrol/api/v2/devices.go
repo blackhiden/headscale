@@ -16,7 +16,6 @@ import (
 	"github.com/blackhiden/headscale/hscontrol/types/change"
 	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/rs/zerolog/log"
 	"tailscale.com/net/tsaddr"
 )
 

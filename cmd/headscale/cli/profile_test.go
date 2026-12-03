@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 
 	cmp "github.com/google/go-cmp/cmp"
-	"github.com/juanfont/headscale/cmdline/argtest"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/cmdline/argtest"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"pgregory.net/rapid"
 )
 

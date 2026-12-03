@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/stretchr/testify/require"
 )
 
@@ -45,6 +45,31 @@ func TestReuseDeclarations(t *testing.T) {
 		Run(tree, []string{"items", "gte"}, Env{Stdout: &stdout, Stderr: &stderr}),
 	)
 	require.Contains(t, stderr.String(), `Did you mean "items get"?`)
+
+	got := tree.Commands()
+	require.Len(t, got, 1)
+	require.Equal(t, []string{"prog items get"}, got[0].Example)
+	require.Equal(t, []string{"ls"}, got[0].Aliases)
+}
+
+// TestReuseCommands: a caller that changes what Commands returns does not
+// change the tree.
+func TestReuseCommands(t *testing.T) {
+	t.Parallel()
+
+	s := spec()
+	s.Aliases = []string{"ls"}
+	tree, err := testBuild(
+		"prog",
+		"Items",
+		Group{Name: "items", Short: "Items", Commands: []Node{New(s)}},
+	)
+	require.NoError(t, err)
+
+	first := tree.Commands()
+	require.Len(t, first, 1)
+	first[0].Aliases[0] = "other"
+	first[0].Example[0] = "changed"
 
 	got := tree.Commands()
 	require.Len(t, got, 1)

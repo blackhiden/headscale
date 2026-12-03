@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
-	"github.com/juanfont/headscale/cmdline/table"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmdline/table"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 )
 
 type authRegisterIn struct {

@@ -3,10 +3,9 @@ package db
 import (
 	"context"
 	_ "embed"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/netip"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -57,15 +56,58 @@ type HSDatabase struct {
 	asIs bool
 	// othersOpen is a database of OpenAsIs that another process has open.
 	othersOpen bool
+
+	// lock keeps a second server off the database until Close.
+	lock io.Closer
 }
 
 // NewHeadscaleDatabase creates a new database connection and runs migrations.
-//
+// It holds the database against a second server until Close, and fails with
+// [ErrDatabaseInUse] when another holds it.
+func NewHeadscaleDatabase(ctx context.Context, cfg *types.Config) (*HSDatabase, error) {
+	return newHeadscaleDatabase(ctx, cfg, true)
+}
+
+// NewHeadscaleDatabaseShared is [NewHeadscaleDatabase] without the server
+// lock, for a second handle beside the server's: a tool that only reads
+// while a server may run, or a test that seeds a database a state also has
+// open.
+func NewHeadscaleDatabaseShared(ctx context.Context, cfg *types.Config) (*HSDatabase, error) {
+	return newHeadscaleDatabase(ctx, cfg, false)
+}
+
 //nolint:gocyclo // migration closures inflate the count; each is linear
-func NewHeadscaleDatabase(cfg *types.Config) (*HSDatabase, error) {
+func newHeadscaleDatabase(ctx context.Context, cfg *types.Config, exclusive bool) (_ *HSDatabase, err error) {
+	var lock io.Closer
+
+	// SQLite: before opening, so a second server never touches the file.
+	if exclusive && cfg.Database.IsSQLite() {
+		lock, err = lockSQLite(cfg.SQLitePath())
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	dbConn, err := openDB(cfg.Database, cfg.SQLitePath())
 	if err != nil {
+		closeLock(lock)
+
 		return nil, err
+	}
+
+	defer func() {
+		if err != nil {
+			closeGorm(dbConn)
+			closeLock(lock)
+		}
+	}()
+
+	// PostgreSQL: before the migrations.
+	if exclusive && cfg.Database.Type == types.DatabasePostgres {
+		lock, err = lockPostgresDB(ctx, dbConn, cfg.Database.Postgres.MaxOpenConnections)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	err = checkMinimumMigration(dbConn)
@@ -78,8 +120,7 @@ func NewHeadscaleDatabase(cfg *types.Config) (*HSDatabase, error) {
 		return nil, fmt.Errorf("version check: %w", err)
 	}
 
-migrations := gormigrate.New(dbConn, gormigrate.DefaultOptions, migrationList())
-
+	migrations := gormigrate.New(dbConn, gormigrate.DefaultOptions, migrationList())
 
 	migrations.InitSchema(func(tx *gorm.DB) error {
 		// Credentials use the migration's explicit DDL (AutoMigrate cannot
@@ -179,7 +220,10 @@ migrations := gormigrate.New(dbConn, gormigrate.DefaultOptions, migrationList())
 			return nil, fmt.Errorf("getting DB from gorm: %w", err)
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), contextTimeout)
+		// Read-only and short, so it finishes like the migrations before it:
+		// a stop cut short here would read as an invalid schema. The caller
+		// checks ctx after.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), contextTimeout)
 		defer cancel()
 
 		// squibble nests queries. Without WAL a second connection would
@@ -207,8 +251,9 @@ migrations := gormigrate.New(dbConn, gormigrate.DefaultOptions, migrationList())
 	}
 
 	db := HSDatabase{
-		DB:  dbConn,
-		cfg: cfg,
+		lock: lock,
+		DB:   dbConn,
+		cfg:  cfg,
 	}
 
 	return &db, err
@@ -561,7 +606,7 @@ func migrationList() []*gormigrate.Migration {
 			// node's pre-auth key, so nodes registered via CLI/OIDC (no
 			// pre-auth key) cannot be recovered and must be reassigned
 			// manually.
-			// Fixes: https://github.com/juanfont/headscale/issues/3323
+			// Fixes: https://github.com/blackhiden/headscale/issues/3323
 			ID: "202606181200-recover-null-tags-node-user-id",
 			Migrate: func(tx *gorm.DB) error {
 				err := tx.Exec(`
@@ -714,7 +759,7 @@ AND (tags IS NULL OR tags = '' OR tags = '[]' OR tags = 'null');
 			// Match the tagged-node predicate of 0.29's
 			// clear-tagged-node-user-id migration (a nil tags slice
 			// marshals to 'null', so exclude it).
-			// Fixes: https://github.com/juanfont/headscale/issues/3371
+			// Fixes: https://github.com/blackhiden/headscale/issues/3371
 			ID: "202607241200-clear-tagged-node-expiry",
 			Migrate: func(tx *gorm.DB) error {
 				err := tx.Exec(`
@@ -753,6 +798,64 @@ AND expiry IS NOT NULL;
 
 				return tx.Transaction(migrateToCredentials)
 			},
+			Rollback: func(db *gorm.DB) error { return nil },
+		},
+		{
+			// Add oidc_groups column to users table to store OIDC group
+			// memberships. Groups are fetched from the OIDC provider's
+			// 'groups' claim during authentication and can be referenced
+			// in ACL policies for group-based access control.
+			ID: "202609291402-add-oidc-groups-to-users",
+			Migrate: func(tx *gorm.DB) error {
+				if !tx.Migrator().HasColumn(&types.User{}, "OIDCGroups") {
+					err := tx.Migrator().AddColumn(&types.User{}, "OIDCGroups")
+					if err != nil {
+						return fmt.Errorf("adding oidc_groups to users: %w", err)
+					}
+				}
+
+				return nil
+			},
+			Rollback: func(db *gorm.DB) error { return nil },
+		},
+		{
+			// Add webhooks table for monitoring/alerting integrations.
+			ID:      "202609301000-create-webhooks-table",
+			Migrate: ensureWebhooksTable,
+			Rollback: func(tx *gorm.DB) error {
+				return tx.Migrator().DropTable(&types.Webhook{})
+			},
+		},
+		{
+			// Add headplane_users table for multi-user Headplane authentication.
+			ID:      "202610031721-create-headplane-users",
+			Migrate: ensureHeadplaneUsersTable,
+			Rollback: func(tx *gorm.DB) error {
+				return tx.Migrator().DropTable(&HeadplaneUser{})
+			},
+		},
+		{
+			// Migrate headplane_settings from single-user to per-user.
+			ID: "202610041200-per-user-headplane-settings",
+			Migrate: func(tx *gorm.DB) error {
+				// Legacy per-user settings migration is superseded by Headplane schema repair;
+				// keep ID idempotent for existing databases.
+				return nil
+			},
+			Rollback: func(db *gorm.DB) error { return nil },
+		},
+		{
+			// Restore Headplane tables that were removed to work around the
+			// schema validator before they were added to schema.sql.
+			ID:       headplaneSchemaRepairMigrationID,
+			Migrate:  repairHeadplaneSchema,
+			Rollback: func(db *gorm.DB) error { return nil },
+		},
+		{
+			// GORM created the Headplane indexes with quoted identifiers,
+			// which does not match the canonical SQLite schema text.
+			ID:       headplaneIndexNormalizationMigrationID,
+			Migrate:  normalizeHeadplaneIndexes,
 			Rollback: func(db *gorm.DB) error { return nil },
 		},
 		{
@@ -1145,15 +1248,26 @@ func (hsdb *HSDatabase) PingDB(ctx context.Context) error {
 	return sqlDB.PingContext(ctx)
 }
 
+// Vacuum compacts a SQLite database in WAL mode, where the file otherwise
+// keeps the space of deleted rows; one opened by OpenAsIs stays as it is.
+// Interrupted by ctx, VACUUM rolls back and the database stays as it was.
+func (hsdb *HSDatabase) Vacuum(ctx context.Context) error {
+	if !hsdb.cfg.Database.IsSQLite() || !hsdb.cfg.Database.Sqlite.WriteAheadLog || hsdb.asIs {
+		return nil
+	}
+
+	return hsdb.DB.WithContext(ctx).Exec("VACUUM").Error
+}
+
 func (hsdb *HSDatabase) Close() error {
 	db, err := hsdb.DB.DB()
 	if err != nil {
 		return err
 	}
 
-	if hsdb.cfg.Database.IsSQLite() && hsdb.cfg.Database.Sqlite.WriteAheadLog && !hsdb.asIs {
-		db.Exec("VACUUM") //nolint:errcheck,noctx
-	}
+	// The lock goes last: a second server may open the database only after
+	// this one is done with it.
+	defer closeLock(hsdb.lock)
 
 	return db.Close()
 }
@@ -1203,139 +1317,37 @@ func Write[T any](db *gorm.DB, fn func(tx *gorm.DB) (T, error)) (T, error) {
 	return ret, tx.Commit().Error
 }
 
-// ensureHeadplaneUsersTable creates the headplane_users table and migrates
-// the existing single-user password to a default admin user.
-func ensureHeadplaneUsersTable(tx *gorm.DB) error {
-	return tx.Transaction(func(tx *gorm.DB) error {
-		usersTableMissing := !tx.Migrator().HasTable(headplaneUsersTableName)
+// lockPostgresDB takes the advisory lock on a connection of the pool, which
+// grows by one so max_open_conns still holds for queries.
+func lockPostgresDB(ctx context.Context, db *gorm.DB, maxOpen int) (io.Closer, error) {
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, err
+	}
 
-		err := EnsureHeadplaneTables(tx)
-		if err != nil {
-			return err
-		}
+	if maxOpen > 0 {
+		sqlDB.SetMaxOpenConns(maxOpen + 1)
+	}
 
-		// Phase 13c: No longer create default admin user from config password.
-		// Legacy tables are preserved for rollback, but runtime user creation
-		// and password authentication are retired.
-		_ = usersTableMissing
+	ctx, cancel := context.WithTimeout(ctx, lockTimeout)
+	defer cancel()
 
-		return nil
-	})
+	return lockPostgres(ctx, sqlDB)
 }
 
-// migrateHeadplaneSettingsToPerUser migrates the headplane_settings table
-// from single-user to per-user by adding user_id column and migrating
-// existing settings to the admin user (id=1).
-func migrateHeadplaneSettingsToPerUser(tx *gorm.DB) error {
-	// Check if the table exists
-	if !tx.Migrator().HasTable("headplane_settings") {
-		// Table doesn't exist yet, nothing to migrate
-		return nil
+// lockTimeout bounds taking the PostgreSQL lock.
+const lockTimeout = 30 * time.Second
+
+func closeLock(lock io.Closer) {
+	if lock != nil {
+		_ = lock.Close()
 	}
+}
 
-	// Check if user_id column already exists (migration already run)
-	if tx.Migrator().HasColumn("headplane_settings", "user_id") {
-		return nil
+// closeGorm closes the connections under db, for a failed open.
+func closeGorm(db *gorm.DB) {
+	sqlDB, err := db.DB()
+	if err == nil {
+		_ = sqlDB.Close()
 	}
-
-	// Dialect-specific migration
-	dialect := tx.Name()
-
-	if dialect == sqliteDialect {
-		// SQLite: Need to recreate table since ALTER TABLE has limitations
-
-		// 1. Read existing settings if any
-		type OldSettings struct {
-			ID              int    `gorm:"column:id"`
-			APIKeyEncrypted string `gorm:"column:api_key_encrypted"`
-			APIKeyNonce     string `gorm:"column:api_key_nonce"`
-			APIKeySalt      string `gorm:"column:api_key_salt"`
-			Theme           string `gorm:"column:theme"`
-			ProfileName     string `gorm:"column:profile_name"`
-		}
-
-		var oldSettings OldSettings
-
-		hasExisting := false
-
-		err := tx.Table("headplane_settings").First(&oldSettings).Error
-		if err == nil {
-			hasExisting = true
-		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("reading existing settings: %w", err)
-		}
-
-		// 2. Drop old table
-		err = tx.Exec("DROP TABLE IF EXISTS headplane_settings").Error
-		if err != nil {
-			return fmt.Errorf("dropping old headplane_settings table: %w", err)
-		}
-
-		// 3. Create the canonical per-user settings table.
-		err = createHeadplaneSettingsTable(tx)
-		if err != nil {
-			return err
-		}
-
-		// 4. Migrate existing settings to admin user (id=1) if any existed
-		if hasExisting {
-			// Get admin user ID (should be 1, but verify)
-			var adminUser HeadplaneUser
-
-			err = tx.Where("role = ?", "admin").Order("id ASC").First(&adminUser).Error
-			if err != nil {
-				log.Warn().Msg("No admin user found, skipping settings migration")
-			} else {
-				err := tx.Exec(`
-					INSERT INTO headplane_settings (user_id, api_key_encrypted, api_key_nonce, api_key_salt, theme, profile_name, updated_at)
-					VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-				`, adminUser.ID, oldSettings.APIKeyEncrypted, oldSettings.APIKeyNonce, oldSettings.APIKeySalt, oldSettings.Theme, oldSettings.ProfileName).Error
-				if err != nil {
-					return fmt.Errorf("migrating settings to admin user: %w", err)
-				}
-
-				log.Info().Uint("user_id", adminUser.ID).Msg("Migrated existing settings to admin user")
-			}
-		}
-	} else {
-		// PostgreSQL: Can use ALTER TABLE
-
-		// 1. Add user_id column (nullable first)
-		err := tx.Exec("ALTER TABLE headplane_settings ADD COLUMN user_id INTEGER").Error
-		if err != nil {
-			return fmt.Errorf("adding user_id column: %w", err)
-		}
-
-		// 2. Get admin user ID
-		var adminUser HeadplaneUser
-
-		err = tx.Where("role = ?", "admin").Order("id ASC").First(&adminUser).Error
-		if err != nil {
-			log.Warn().Msg("No admin user found for settings migration")
-		} else {
-			// 3. Set user_id to admin for existing rows
-			err := tx.Exec("UPDATE headplane_settings SET user_id = ? WHERE user_id IS NULL", adminUser.ID).Error
-			if err != nil {
-				return fmt.Errorf("setting user_id for existing settings: %w", err)
-			}
-
-			log.Info().Uint("user_id", adminUser.ID).Msg("Migrated existing settings to admin user")
-		}
-
-		// 4. Make user_id NOT NULL and add unique constraint
-		err = tx.Exec("ALTER TABLE headplane_settings ALTER COLUMN user_id SET NOT NULL").Error
-		if err != nil {
-			return fmt.Errorf("making user_id NOT NULL: %w", err)
-		}
-
-		err = tx.Exec("CREATE UNIQUE INDEX idx_headplane_settings_user_id ON headplane_settings(user_id)").Error
-		if err != nil {
-			return fmt.Errorf("adding unique index on user_id: %w", err)
-		}
-
-		// 5. Drop old id constraint if it exists (CHECK id = 1)
-		// PostgreSQL doesn't have easy way to drop CHECK, and it won't cause issues
-	}
-
-	return nil
 }

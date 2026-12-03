@@ -3,7 +3,7 @@
 package cli
 
 import (
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 )
 
 // commands is the tree, in the order the root help lists it.

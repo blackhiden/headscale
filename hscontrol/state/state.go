@@ -479,7 +479,7 @@ func checkNodeAddresses(nodes types.Nodes) error {
 
 // NewState creates and initializes a new [State] instance, setting up the database,
 // IP allocator, DERP map, policy manager, and loading existing users and nodes.
-func NewState(cfg *types.Config) (*State, error) {
+func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 	defaults := config.Default().Tuning
 
 	cacheExpiration := cmp.Or(cfg.Tuning.RegisterCacheExpiration, defaults.RegisterCacheExpiration)
@@ -489,10 +489,16 @@ func NewState(cfg *types.Config) (*State, error) {
 		cacheMaxEntries = cfg.Tuning.RegisterCacheMaxEntries
 	}
 
-	db, err := hsdb.NewHeadscaleDatabase(cfg)
+	db, err := hsdb.NewHeadscaleDatabase(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("initializing database: %w", err)
 	}
+
+	defer func() {
+		if err != nil {
+			_ = db.Close()
+		}
+	}()
 
 	ipAlloc, err := hsdb.NewIPAllocator(db, cfg.Prefixes.V4, cfg.Prefixes.V6, cfg.Prefixes.Allocation)
 	if err != nil {
@@ -687,6 +693,11 @@ func policyPeersFunc(pm policy.PolicyManager) PeersFunc {
 
 		return pm.BuildPeerMap(slice)
 	}
+}
+
+// Vacuum compacts the database; see [hsdb.HSDatabase.Vacuum].
+func (s *State) Vacuum(ctx context.Context) error {
+	return s.db.Vacuum(ctx)
 }
 
 // Close gracefully shuts down the [State] instance and releases all resources.

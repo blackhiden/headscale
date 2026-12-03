@@ -9,7 +9,9 @@
 
 ## Command tree
 
-### Local commands (no server needed)
+### Local commands
+
+These need no server.
 
 ```text
 headscale
@@ -30,7 +32,9 @@ headscale
 └── completion <shell>         Print the completion script of a shell
 ```
 
-### Server commands (talk to a running headscale)
+### Server commands
+
+These talk to a running headscale.
 
 ```text
 headscale
@@ -125,7 +129,7 @@ A short flag has one meaning in the whole CLI. Every other flag is long only.
 
 ### headscale serve
 
-Run the headscale control server until it gets SIGINT, SIGTERM or SIGQUIT, and exit 0 then.
+Run the headscale control server until it gets SIGINT or SIGTERM, and exit 0 then. A second one ends it at once; SIGQUIT exits with a stack dump.
 
 The configuration is the file that `--config` or `HEADSCALE_CONFIG` names, or the first file found in /etc/headscale, `$XDG_CONFIG_HOME/headscale`, headscale under each `$XDG_CONFIG_DIRS` entry, ~/.headscale and the working directory, with the `HEADSCALE_*` variables of the environment. Each directory is searched for config.json, config.toml, config.yaml, config.yml, config.hujson, config.dotenv and config.env, in that order; a .toml, .dotenv or .env file, a format of old releases, is an error, and the search does not go past it. Without a file, the defaults and the environment are the configuration, and the log says so.
 

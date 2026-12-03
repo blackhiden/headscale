@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmdline"
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline/table"
 )
 
 // Entity is one type of target: the word that a sentence names

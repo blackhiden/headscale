@@ -260,6 +260,28 @@ func (h *Headscale) KeyHandler(
 	}
 }
 
+// ReadyHandler answers 200 while the server takes clients and 503 while it
+// starts or drains, for a readiness probe or load balancer. Liveness is
+// /health: a server that is draining is not dead.
+func (h *Headscale) ReadyHandler(writer http.ResponseWriter, _ *http.Request) {
+	writer.Header().Set("Content-Type", "application/health+json; charset=utf-8")
+
+	res := struct {
+		Status string `json:"status"`
+	}{Status: "pass"}
+
+	if !h.ready.Load() {
+		writer.WriteHeader(http.StatusServiceUnavailable)
+
+		res.Status = "fail"
+	}
+
+	err := json.NewEncoder(writer).Encode(res)
+	if err != nil {
+		log.Error().Err(err).Msg("failed to encode ready response")
+	}
+}
+
 func (h *Headscale) HealthHandler(
 	writer http.ResponseWriter,
 	req *http.Request,
@@ -293,49 +315,6 @@ func (h *Headscale) HealthHandler(
 	}
 
 	respond(nil)
-}
-
-// ReadyHandler returns the readiness status of the Headscale server.
-// This endpoint is intended for Kubernetes-style readiness probes.
-// It checks if the server is ready to accept traffic (database connectivity).
-// Unlike /health, this may return 503 during startup or maintenance windows.
-func (h *Headscale) ReadyHandler(
-	writer http.ResponseWriter,
-	req *http.Request,
-) {
-	respond := func(ready bool) {
-		writer.Header().Set("Content-Type", "application/json")
-
-		res := struct {
-			Ready  bool   `json:"ready"`
-			Status string `json:"status"`
-		}{
-			Ready:  ready,
-			Status: "ready",
-		}
-
-		if !ready {
-			writer.WriteHeader(http.StatusServiceUnavailable)
-
-			res.Status = "not ready"
-		}
-
-		encErr := json.NewEncoder(writer).Encode(res)
-		if encErr != nil {
-			log.Error().Err(encErr).Msg("failed to encode readiness response")
-		}
-	}
-
-	// Check database connectivity
-	err := h.state.PingDB(req.Context())
-	if err != nil {
-		log.Warn().Err(err).Msg("readiness check failed: database not reachable")
-		respond(false)
-
-		return
-	}
-
-	respond(true)
 }
 
 func (h *Headscale) RobotsHandler(
@@ -379,9 +358,13 @@ type AuthProviderWeb struct {
 	serverURL string
 }
 
-func NewAuthProviderWeb(h *Headscale, serverURL string) *AuthProviderWeb {
+func NewAuthProviderWeb(serverURL string, h ...*Headscale) *AuthProviderWeb {
+	var app *Headscale
+	if len(h) > 0 {
+		app = h[0]
+	}
 	return &AuthProviderWeb{
-		h:         h,
+		h:         app,
 		serverURL: serverURL,
 	}
 }
@@ -455,16 +438,18 @@ func (a *AuthProviderWeb) RegisterHandler(
 
 	qrCodeDataURL := ""
 
-	if authReq, ok := a.h.state.GetAuthCacheEntry(authId); ok && authReq.IsRegistration() {
-		qrPNG, qrErr := qr.GenerateRegistrationQR(
-			authId.String(),
-			a.serverURL,
-			authReq.ExpiresAt(),
-		)
-		if qrErr != nil {
-			log.Warn().Err(qrErr).Msg("failed to generate registration QR code")
-		} else {
-			qrCodeDataURL = "data:image/png;base64," + base64.StdEncoding.EncodeToString(qrPNG)
+	if a.h != nil {
+		if authReq, ok := a.h.state.GetAuthCacheEntry(authId); ok && authReq.IsRegistration() {
+			qrPNG, qrErr := qr.GenerateRegistrationQR(
+				authId.String(),
+				a.serverURL,
+				authReq.ExpiresAt(),
+			)
+			if qrErr != nil {
+				log.Warn().Err(qrErr).Msg("failed to generate registration QR code")
+			} else {
+				qrCodeDataURL = "data:image/png;base64," + base64.StdEncoding.EncodeToString(qrPNG)
+			}
 		}
 	}
 

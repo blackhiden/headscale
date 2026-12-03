@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmdline"
-	lib "github.com/juanfont/headscale/cmdline/command"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/cmdline"
+	lib "github.com/blackhiden/headscale/cmdline/command"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/rs/zerolog"
 )
 

@@ -1199,8 +1199,8 @@ func TestStdlibOnly(t *testing.T) {
 	); !slices.Equal(
 		deps,
 		[]string{
-			"github.com/juanfont/headscale/cmdline/reader",
-			"github.com/juanfont/headscale/cmdline",
+			"github.com/blackhiden/headscale/cmdline/reader",
+			"github.com/blackhiden/headscale/cmdline",
 		},
 	) {
 		t.Errorf("non-standard imports: %v", deps)

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/cenkalti/backoff/v5"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"golang.org/x/mod/semver"
 )
 

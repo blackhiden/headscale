@@ -16,10 +16,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/go-chi/chi/v5"
-	"github.com/juanfont/headscale/hscontrol/policy"
-	"github.com/juanfont/headscale/hscontrol/state"
-	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/blackhiden/headscale/hscontrol/policy"
+	"github.com/blackhiden/headscale/hscontrol/state"
+	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types/change"
 	"github.com/stretchr/testify/require"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
@@ -1345,7 +1345,7 @@ func BenchmarkWalkNodes(b *testing.B) {
 	require.NoError(b, be.State.DB().DB.CreateInBatches(nodes, 500).Error)
 	require.NoError(b, be.State.Close())
 
-	st, err := state.NewState(be.Cfg)
+	st, err := state.NewState(b.Context(), be.Cfg)
 	require.NoError(b, err)
 	b.Cleanup(func() { _ = st.Close() })
 

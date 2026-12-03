@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/juanfont/headscale/hscontrol/capver"
-	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/blackhiden/headscale/hscontrol/capver"
+	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/oauth2-proxy/mockoidc"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"

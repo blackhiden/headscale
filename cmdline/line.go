@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/juanfont/headscale/cmdline/reader"
+	"github.com/blackhiden/headscale/cmdline/reader"
 )
 
 // Line is one command line as Parse read it.

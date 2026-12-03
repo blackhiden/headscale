@@ -188,7 +188,7 @@ CHANGELOG.
   - `dns.override_local_dns = false`.
 - Everything else is plain `services.headscale.*` on that node.
   - Override the package with a plain assignment, e.g. to carry a patch:
-    `services.headscale.package = inputs.headscale.packages.${system}.headscale.overrideAttrs (o: { patches = (o.patches or [ ]) ++ [ ./fix.patch ]; });`
+    `services.headscale.package = (inputs.headscale.overlays.default pkgs pkgs).headscale.overrideAttrs (o: { patches = (o.patches or [ ]) ++ [ ./fix.patch ]; });`
   - Don't bind :80 or :443 on that node yourself.
 
 ### Clients
@@ -288,12 +288,20 @@ Delete these and import the kit:
 
 ### Cost
 
-- headscale builds from source with its own pinned nixpkgs and Go.
-- Setting `inputs.headscale.inputs.nixpkgs.follows` works only if your nixpkgs
-  has the Go version `go.mod` requires. Compare
-  `nix eval --raw nixpkgs#go_latest.version` against it.
-- The input also brings headscale's development inputs into your lock file. If
-  you already depend on them, `follows` them.
+- headscale builds from source with your nixpkgs and its own pinned Go
+  (go.dev's source), so the first build compiles Go once. Go is not replaced
+  for anything else.
+- Your nixpkgs needs `go_1_NN` for the pinned major, or a `go_latest` of that
+  major, to supply the build recipe.
+- headscale's pins live in `.tack/` and are fetched only when used. Your lock
+  file gains headscale and an empty placeholder, and the module and overlay
+  never fetch a second nixpkgs.
+- `inputs.headscale.inputs.go.follows` (likewise `nixpkgs`, `flake-utils`)
+  replaces that pin, e.g. to share one Go across flakes. A
+  [tack](https://github.com/manic-systems/tack) consumer overrides the pins
+  directly.
+- To build one package with another Go, override it:
+  `services.headscale.package = (inputs.headscale.overlays.default pkgs pkgs).headscale.override { buildGoModule = pkgs.buildGoLatestModule; };`.
 
 ## Upstream
 

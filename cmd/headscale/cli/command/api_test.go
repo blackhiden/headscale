@@ -26,9 +26,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/juanfont/headscale/client/shape"
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/client/shape"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/stretchr/testify/require"
 	"tailscale.com/net/memnet"
 )

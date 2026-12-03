@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
 	"github.com/stretchr/testify/require"
 )
 

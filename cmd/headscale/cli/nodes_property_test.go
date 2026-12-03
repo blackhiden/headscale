@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/juanfont/headscale/cmdline/argtest"
+	"github.com/blackhiden/headscale/cmdline/argtest"
 	"pgregory.net/rapid"
 )
 

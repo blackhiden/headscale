@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/juanfont/headscale/hscontrol/config"
+	"github.com/blackhiden/headscale/hscontrol/config"
 	"github.com/stretchr/testify/require"
 )
 

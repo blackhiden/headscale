@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
-	"github.com/juanfont/headscale/cmdline/argtest"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/cmdline/argtest"
 	"github.com/stretchr/testify/require"
 	"pgregory.net/rapid"
 )

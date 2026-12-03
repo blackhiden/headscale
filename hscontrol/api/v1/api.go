@@ -132,7 +132,7 @@ func NewAPI(router chi.Router, backend Backend) huma.API {
 // MigrationGuide is the 0.30 changelog entry on /api/v1, whose migration
 // guide takes each call of the legacy API to its form in /api/headscale/v0.
 // GitHub, not the docs site: the docs have no changelog page.
-const MigrationGuide = "https://github.com/juanfont/headscale/blob/main/CHANGELOG.md#apiv1-is-deprecated-and-removed-in-033"
+const MigrationGuide = "https://github.com/blackhiden/headscale/blob/main/CHANGELOG.md#apiv1-is-deprecated-and-removed-in-033"
 
 // deprecatedSince is when the freeze was decided; a date in the past
 // says the API is deprecated now (RFC 9745).

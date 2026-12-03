@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/juanfont/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline"
 	"github.com/stretchr/testify/require"
 )
 

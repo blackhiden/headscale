@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmdline"
-	"github.com/juanfont/headscale/cmdline/script"
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline/script"
+	"github.com/blackhiden/headscale/cmdline/table"
 )
 
 // Words is a fixed set of words, for [OneOf].

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/juanfont/headscale/cmdline/reader"
+	"github.com/blackhiden/headscale/cmdline/reader"
 )
 
 // Opt is a value that may be left out. As a flag it records whether the

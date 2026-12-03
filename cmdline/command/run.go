@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/juanfont/headscale/cmdline"
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline/table"
 )
 
 // Run runs one command line, argv without the program name, and returns
@@ -430,7 +430,7 @@ func printOne[Out any](
 		return writeText(c.stdout, text)
 	}
 
-	return table.Sheet(c.stdout, out, cols, blocks, c.Now())
+	return table.Sheet(c.stdout, out, cols, blocks, c.Now(), c.colour)
 }
 
 // printVerbatim prints text, a text of the server's answer out, with

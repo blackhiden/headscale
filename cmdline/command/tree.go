@@ -12,8 +12,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/juanfont/headscale/cmdline"
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline/table"
 )
 
 // Node is one entry of the tree: a [Group], or a command made by [New] or
@@ -1023,8 +1023,8 @@ func (t *Tree) Commands() []Command {
 				out,
 				Command{
 					Path:     strings.Join(c.Path, " "),
-					Example:  l.example,
-					Aliases:  l.aliases,
+					Example:  slices.Clone(l.example),
+					Aliases:  slices.Clone(l.aliases),
 					Secret:   l.secret,
 					NoJSON:   l.noJSON,
 					Verbatim: l.verbatim,

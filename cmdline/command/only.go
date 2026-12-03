@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline/table"
 )
 
 // The default filter of a list, ListSpec.Only: the API gives every row, and

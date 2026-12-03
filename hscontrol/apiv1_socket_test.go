@@ -11,7 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	clientv1 "github.com/blackhiden/headscale/gen/client/v1"
 	apiv1 "github.com/blackhiden/headscale/hscontrol/api/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

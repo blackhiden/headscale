@@ -21,11 +21,11 @@ import (
 	"unicode"
 
 	"github.com/danielgtaylor/huma/v2/humatest"
-	"github.com/juanfont/headscale/hscontrol/config"
-	"github.com/juanfont/headscale/hscontrol/db"
-	"github.com/juanfont/headscale/hscontrol/state"
-	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/types/change"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	"github.com/blackhiden/headscale/hscontrol/db"
+	"github.com/blackhiden/headscale/hscontrol/state"
+	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types/change"
 	"github.com/stretchr/testify/require"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
@@ -998,7 +998,7 @@ func TestCreateDebugNodeFull(t *testing.T) {
 	cfg.Database.Sqlite.Path = t.TempDir() + "/headscale.db"
 	cfg.Tuning.RegisterCacheMaxEntries = 1
 
-	st, err := state.NewState(&cfg)
+	st, err := state.NewState(t.Context(), &cfg)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = st.Close() })
 

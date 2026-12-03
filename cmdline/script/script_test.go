@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/juanfont/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline"
 	"github.com/spf13/cobra"
 )
 

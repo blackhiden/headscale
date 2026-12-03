@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	apiv0 "github.com/juanfont/headscale/hscontrol/api/headscale/v0"
-	"github.com/juanfont/headscale/hscontrol/capver"
-	"github.com/juanfont/headscale/hscontrol/types"
+	apiv0 "github.com/blackhiden/headscale/hscontrol/api/headscale/v0"
+	"github.com/blackhiden/headscale/hscontrol/capver"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"tailscale.com/types/key"

@@ -48,7 +48,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/juanfont/headscale/cmdline/reader"
+	"github.com/blackhiden/headscale/cmdline/reader"
 )
 
 // Node is one command of a tree: a Group or a Command[In].

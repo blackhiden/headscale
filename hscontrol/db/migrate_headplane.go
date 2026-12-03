@@ -115,6 +115,17 @@ func EnsureHeadplaneTables(tx *gorm.DB) error {
 	})
 }
 
+func ensureHeadplaneUsersTable(tx *gorm.DB) error {
+	return tx.Transaction(func(tx *gorm.DB) error {
+		err := EnsureHeadplaneTables(tx)
+		if err != nil {
+			return err
+		}
+
+		return nil
+	})
+}
+
 func repairHeadplaneSchema(tx *gorm.DB) error {
 	return tx.Transaction(func(tx *gorm.DB) error {
 		err := ensureHeadplaneUsersTable(tx)

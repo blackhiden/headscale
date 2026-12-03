@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"testing"
 
-	clientv0 "github.com/juanfont/headscale/gen/client/headscale/v0"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/stretchr/testify/require"
 )
 

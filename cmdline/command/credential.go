@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/juanfont/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline"
 )
 
 // The rule at the edge: a word that has the form of a credential of the

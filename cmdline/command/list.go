@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/juanfont/headscale/cmdline"
-	"github.com/juanfont/headscale/cmdline/table"
+	"github.com/blackhiden/headscale/cmdline"
+	"github.com/blackhiden/headscale/cmdline/table"
 )
 
 // listFlags are the flags the builder gives every list. The parser keeps

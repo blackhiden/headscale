@@ -21,8 +21,8 @@ func TestImportsNoProgram(t *testing.T) {
 		for _, imp := range pkg.Imports {
 			require.True(
 				t,
-				!strings.HasPrefix(imp, "github.com/juanfont/headscale/") ||
-					strings.HasPrefix(imp, "github.com/juanfont/headscale/cmdline"),
+				!strings.HasPrefix(imp, "github.com/blackhiden/headscale/") ||
+					strings.HasPrefix(imp, "github.com/blackhiden/headscale/cmdline"),
 				"%s imports %s",
 				dir,
 				imp,

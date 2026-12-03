@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"hash/crc32"
@@ -18,13 +19,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/juanfont/headscale/cmd/headscale/cli/command"
-	"github.com/juanfont/headscale/hscontrol/config"
-	hsdb "github.com/juanfont/headscale/hscontrol/db"
-	"github.com/juanfont/headscale/hscontrol/offline"
-	"github.com/juanfont/headscale/hscontrol/servertest"
-	"github.com/juanfont/headscale/hscontrol/types"
-	"github.com/juanfont/headscale/hscontrol/util"
+	"github.com/blackhiden/headscale/cmd/headscale/cli/command"
+	"github.com/blackhiden/headscale/hscontrol/config"
+	hsdb "github.com/blackhiden/headscale/hscontrol/db"
+	"github.com/blackhiden/headscale/hscontrol/offline"
+	"github.com/blackhiden/headscale/hscontrol/servertest"
+	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
@@ -610,7 +611,8 @@ func openStopped(tb testing.TB, f *fixture) *hsdb.HSDatabase {
 	l, err := config.Load(file, true, f.env)
 	require.NoError(tb, err)
 
-	d, err := hsdb.NewHeadscaleDatabase(l.Config)
+	// Shared: a case may still hold the database, as a running server does.
+	d, err := hsdb.NewHeadscaleDatabaseShared(tb.Context(), l.Config)
 	require.NoError(tb, err)
 
 	return d
@@ -861,7 +863,7 @@ func hold() int {
 		panic(err)
 	}
 
-	d, err := hsdb.NewHeadscaleDatabase(l.Config)
+	d, err := hsdb.NewHeadscaleDatabase(context.Background(), l.Config)
 	if err != nil {
 		panic(err)
 	}
