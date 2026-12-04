@@ -73,7 +73,7 @@ func (h *Headscale) RegistrationQRPayloadHandler(
 
 	// Build the payload using the existing qr package
 	payload, err := qr.NewRegistrationPayload(
-		authID.String(),
+		authID.Raw(),
 		h.cfg.ServerURL,
 		authReq.ExpiresAt(),
 	)

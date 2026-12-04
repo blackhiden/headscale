@@ -981,7 +981,7 @@ func (a *AuthProviderOIDC) RegisterConfirmGetHandler(
 		expiresAt = *pending.NodeExpiry
 	}
 
-	qrPNG, err := qr.GenerateRegistrationQR(authID.String(), a.serverURL, expiresAt)
+	qrPNG, err := qr.GenerateRegistrationQR(authID.Raw(), a.serverURL, expiresAt)
 	if err == nil {
 		info.QRCodeDataURL = "data:image/png;base64," + base64.StdEncoding.EncodeToString(qrPNG)
 	} else {

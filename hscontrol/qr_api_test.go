@@ -27,7 +27,7 @@ func TestRegistrationQRPayloadHandler_Success(t *testing.T) {
 	app.state.SetAuthCacheEntry(authID, authReq)
 
 	// Make request
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/registration/qr/"+authID.String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/registration/qr/"+authID.Raw(), nil)
 	rec := httptest.NewRecorder()
 
 	app.HTTPHandler().ServeHTTP(rec, req)
@@ -49,7 +49,7 @@ func TestRegistrationQRPayloadHandler_Success(t *testing.T) {
 
 	assert.Equal(t, "headscale-registration", payload.Type)
 	assert.Equal(t, "1", payload.Version)
-	assert.Equal(t, authID.String(), payload.AuthID)
+	assert.Equal(t, authID.Raw(), payload.AuthID)
 	assert.Equal(t, app.cfg.ServerURL, payload.ServerURL)
 	assert.WithinDuration(t, authReq.ExpiresAt(), payload.ExpiresAt, time.Second)
 }
@@ -62,7 +62,7 @@ func TestRegistrationQRPayloadHandler_NotFound(t *testing.T) {
 	authID := types.MustAuthID()
 
 	// Make request for non-existent auth_id
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/registration/qr/"+authID.String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/registration/qr/"+authID.Raw(), nil)
 	rec := httptest.NewRecorder()
 
 	app.HTTPHandler().ServeHTTP(rec, req)
@@ -85,7 +85,7 @@ func TestRegistrationQRPayloadHandler_Expired(t *testing.T) {
 	app.state.SetAuthCacheEntry(authID, authReq)
 
 	// Make request
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/registration/qr/"+authID.String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/registration/qr/"+authID.Raw(), nil)
 	rec := httptest.NewRecorder()
 
 	app.HTTPHandler().ServeHTTP(rec, req)
@@ -119,7 +119,7 @@ func TestRegistrationQRPayloadHandler_NotRegistrationRequest(t *testing.T) {
 	app.state.SetAuthCacheEntry(authID, authReq)
 
 	// Make request
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/registration/qr/"+authID.String(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/registration/qr/"+authID.Raw(), nil)
 	rec := httptest.NewRecorder()
 
 	app.HTTPHandler().ServeHTTP(rec, req)

@@ -65,14 +65,14 @@ func TestRegisterHandlerRendersQRForPendingRegistration(t *testing.T) {
 	authID := types.MustAuthID()
 	app.state.SetAuthCacheEntry(authID, types.NewRegisterAuthRequest(&types.RegistrationData{}))
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/register/"+authID.String(), nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/register/"+authID.Raw(), nil)
 	rec := httptest.NewRecorder()
 	app.HTTPHandler().ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "text/html; charset=utf-8", rec.Header().Get("Content-Type"))
 	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
-	assert.Contains(t, rec.Body.String(), "headscale auth register --auth-id "+authID.String())
+	assert.Contains(t, rec.Body.String(), "headscale auth register --auth-id "+authID.Raw())
 	assert.Contains(t, rec.Body.String(), "Or scan with Headplane")
 	assert.Contains(t, rec.Body.String(), `src="data:image/png;base64,`)
 
@@ -378,7 +378,6 @@ func TestHealthHandler(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "pass", resp.Status)
 }
-
 
 func TestVersionHandler(t *testing.T) {
 	app := createTestApp(t)
