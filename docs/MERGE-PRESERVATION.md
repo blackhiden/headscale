@@ -733,10 +733,11 @@ integration, build defines, and the QR scanner.
 ## 9. Known limitations and current discrepancies
 
 - The `headplane` gitlink recorded in `HEAD` is
-  `9b8bfc2c15744e33cb9f8d9d2c998260bcff5aad`, but the checked-out submodule
-  worktree is at `f9b2a3ed30c7e429f6ac4367dadf57fd05f8b7f0`
-  (`git submodule status` shows a leading `+`). Do not reset the submodule
-  without an explicit decision about which commit is authoritative.
+  `7d6616b9d6fbfb76846d5cc832c7ccb306695c8f`, but the checked-out submodule
+  worktree is at `92dc744e077834f7c9346dffebfef5c635cdccb8`
+  (`git submodule status` shows a leading `+`). The nested worktree is clean and
+  retains the JWT/IAP feature delta; do not reset or discard it without an
+  explicit decision about which commit is authoritative.
 - The submodule has no Doni-authored commits; preservation there means keeping
   the selected gitlink and the features it represents.
 - Some docs still describe the superseded multi-user local-auth design and the

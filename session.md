@@ -19,6 +19,9 @@ create release `v1.1.10`.
 - `main` contains the release merge; `dev` contains the release back-merge.
 - No merge conflicts occurred.
 - The `headplane` gitlink remained `7d6616b9d6fbfb76846d5cc832c7ccb306695c8f`.
+- The nested worktree advanced to `92dc744e077834f7c9346dffebfef5c635cdccb8` and
+  is clean; it retains the pre-existing 24-file JWT/IAP feature delta relative to
+  the top-level gitlink. Do not reset or discard this submodule state.
 
 ### Validation
 
