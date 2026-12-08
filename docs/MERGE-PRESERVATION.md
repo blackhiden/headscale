@@ -576,6 +576,24 @@ Append one row for every upstream merge. Never delete old rows.
 | 2026-11-23 | `160d8d2e` | `4992e42b` | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-11-27 | `d9bf885c` | this commit | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-11-28 | `00822e63` | this commit | `FP-001`–`FP-017` | none | none | PASS | Cline |
+| 2026-12-08 | `01eff91a` | `2c379c8d` | `FP-001`–`FP-017` | none | none | PASS | Cline |
+
+Notes for the 2026-12-08 `01eff91a` merge:
+
+- Upstream changes accepted: the latest upstream configuration, policy,
+  DERP, integration, documentation and workflow updates in merge commit
+  `2c379c8d`.
+- Upstream changes rejected to preserve fork behavior: none. No merge conflicts
+  occurred.
+- Features explicitly retired: none.
+- The `headplane` gitlink remained `7d6616b9d6fbfb76846d5cc832c7ccb306695c8f`.
+- Validation: preservation audit PASS; `git diff --check` PASS;
+  `pnpm run check:fork` PASS; `go build ./cmd/headscale` PASS;
+  `go test ./hscontrol/policy/v2`, `./hscontrol/config`, and
+  `./hscontrol/state` PASS. The `cmd/headscale/cli` package retains the
+  pre-existing `TestCommandLinesInTheTree` documentation drift that reproduces
+  on pre-merge commit `87830019b`.
+- Follow-up work: none for fork feature preservation.
 
 Notes for the 2026-11-23 `160d8d2e` merge:
 

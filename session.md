@@ -1,6 +1,35 @@
 # Session
 
-## Current Task: Merge upstream/main (00822e63) into dev ✅ COMPLETE
+## Current Task: Merge upstream/main (01eff91a) into dev ✅ COMPLETE
+
+**Completed:** 2026-12-08
+
+### Objective
+
+Synchronize the latest `upstream/main` into `dev`, preserve fork features, and
+prepare release `v1.1.10`.
+
+### Result
+
+- Fetched `upstream/main` at `01eff91aa6b9c3a8baf070782e3c8b8891ddf15d`.
+- Merge commit: `2c379c8dfc1e6d0237b82432f965a614706f7e3b`.
+- Previous latest tag: `v1.1.9`; next release: `v1.1.10`.
+- No merge conflicts occurred.
+- The `headplane` gitlink remained `7d6616b9d6fbfb76846d5cc832c7ccb306695c8f`.
+
+### Validation
+
+- Preservation audit — PASS.
+- `git -C headplane pnpm run check:fork` — PASS.
+- `go build ./cmd/headscale` — PASS.
+- `go test ./hscontrol/policy/v2 ./hscontrol/config ./hscontrol/state ./cmd/headscale/cli`
+  — policy, config, and state PASS; the CLI package retains a pre-existing
+  `TestCommandLinesInTheTree` failure that reproduces on pre-merge commit
+  `87830019b`.
+
+---
+
+## Previous Task: Merge upstream/main (00822e63) into dev ✅ COMPLETE
 
 **Completed:** 2026-11-28
 
