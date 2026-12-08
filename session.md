@@ -7,13 +7,16 @@
 ### Objective
 
 Synchronize the latest `upstream/main` into `dev`, preserve fork features, and
-prepare release `v1.1.10`.
+create release `v1.1.10`.
 
 ### Result
 
 - Fetched `upstream/main` at `01eff91aa6b9c3a8baf070782e3c8b8891ddf15d`.
 - Merge commit: `2c379c8dfc1e6d0237b82432f965a614706f7e3b`.
-- Previous latest tag: `v1.1.9`; next release: `v1.1.10`.
+- Previous latest tag: `v1.1.9`; release: `v1.1.10`.
+- Release branch: `release/1.1.10` (created and deleted).
+- Release tag: `v1.1.10` at `1c15cd11c17b709ba292d9cfa3fec2e63b257ade`.
+- `main` contains the release merge; `dev` contains the release back-merge.
 - No merge conflicts occurred.
 - The `headplane` gitlink remained `7d6616b9d6fbfb76846d5cc832c7ccb306695c8f`.
 

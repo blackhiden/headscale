@@ -12,6 +12,8 @@
 
 ### Upstream synchronization
 
+- Released `v1.1.10` through the Git Flow release branch `release/1.1.10`;
+  merged it into `main` and back-merged it into `dev`.
 - Synchronized `upstream/main` at `01eff91a` into `dev` in merge commit
   `2c379c8d`. No merge conflicts occurred and the `FP-001`–`FP-017` preservation
   audit passed. The `headplane` gitlink remained unchanged at `7d6616b9`.
