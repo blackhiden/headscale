@@ -12,6 +12,15 @@
 
 ### Upstream synchronization
 
+- Synchronized `upstream/main` at `01eff91a` into `dev` in merge commit
+  `2c379c8d`. No merge conflicts occurred and the `FP-001`–`FP-017` preservation
+  audit passed. The `headplane` gitlink remained unchanged at `7d6616b9`.
+- Validation: preservation audit PASS, `pnpm run check:fork` PASS,
+  `go build ./cmd/headscale` PASS, and `go test ./hscontrol/policy/v2`,
+  `./hscontrol/config`, and `./hscontrol/state` PASS. `cmd/headscale/cli`
+  retains the pre-existing `TestCommandLinesInTheTree` documentation drift; the
+  same failure reproduces on pre-merge commit `87830019b`.
+
 - Synchronized `upstream/main` at `00822e63` into `dev` and preserved all fork
   features `FP-001`–`FP-017`. Accepted upstream's restyled changelog, the
   refused-policy documentation and enforcement, `user:*@domain` refusal as a
