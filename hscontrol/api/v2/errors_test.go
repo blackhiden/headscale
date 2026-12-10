@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/juanfont/headscale/hscontrol/state"
+	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

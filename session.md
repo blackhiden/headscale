@@ -1,5 +1,37 @@
 # Session
 
+## Current Task: Fix stale upstream module paths ✅ COMPLETE
+
+**Completed:** 2026-12-10
+
+### Objective
+
+Fix Docker's `go test -gcflags="-e" -run=^$ ./...` setup failures caused by
+Go imports still using the upstream module path.
+
+### Changes
+
+- Replaced stale imports in `hscontrol/api/v2/errors_test.go` and
+  `hscontrol/servertest/apiv2_acl_precondition_test.go` with the fork module path.
+- Corrected the v0 client generator configuration and template, and updated the
+  active API reference to use `github.com/blackhiden/headscale`.
+- Kept intentional upstream issue/documentation links and historical references
+  unchanged, consistent with `docs/MERGE-PRESERVATION.md` FP-001.
+- Added a build-fix note to `CHANGELOG.md`.
+
+### Validation
+
+- `make client` — PASS.
+- `go test -gcflags='-e' -run='^$' ./...` — PASS; all packages compiled.
+- `go test ./hscontrol/api/v2 -run '^TestMapErrorNodeGoneMidWrite$' -count=1` — PASS.
+- `go test ./hscontrol/servertest -run '^TestAPIv2ACLPrecondition$' -count=1` — PASS.
+- `go build ./cmd/headscale` — PASS.
+- No stale upstream module imports remain in Go files; `git diff --check` — PASS.
+- Nix formatting check could not run: daemon access was denied, and `sudo` needs
+  interactive authentication. `mdformat` and `prettier` are unavailable locally.
+
+---
+
 ## Current Task: Merge upstream/main (01eff91a) into dev ✅ COMPLETE
 
 **Completed:** 2026-12-08

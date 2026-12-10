@@ -2,6 +2,11 @@
 
 ## Next
 
+### Build fixes
+
+- Replace stale upstream module paths in tests and v0 client generation with the
+  fork module path so package compilation and generated imports resolve locally.
+
 ### Configuration compatibility
 
 - Accept the fork's legacy config key locations as deprecated aliases so

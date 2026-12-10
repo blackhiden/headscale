@@ -34,7 +34,7 @@ headscale api keys delete <PREFIX>
 - Errors: every error is a problem (RFC 9457) with a stable `code`, listed under [problem codes](api/problems.md)
 - Headscale Version: `/version`, e.g. `https://headscale.example.com/version`
 - Authenticate using HTTP Bearer authentication by sending the [API key](#api) with the HTTP `Authorization: Bearer <API_KEY>` header.
-- Go: use the package [`github.com/juanfont/headscale/client`](https://pkg.go.dev/github.com/juanfont/headscale/client),
+- Go: use the package [`github.com/blackhiden/headscale/client`](https://pkg.go.dev/github.com/blackhiden/headscale/client),
   as the CLI does. It sets up the generated client (`gen/client/headscale/v0`, which holds the types) with the version
   check, a timeout for each request, the unix socket of a local server and the refusal of redirects; lists are walked
   page by page, answers are decoded strictly and every refusal carries its typed problem.

@@ -15,7 +15,7 @@ additional-imports:
   - alias: jsontext
     package: encoding/json/jsontext
   # The shape of an answer, which every success is held to (exactJSON).
-  - package: github.com/juanfont/headscale/client/shape
+  - package: github.com/blackhiden/headscale/client/shape
 output: gen/client/headscale/v0/client.gen.go
 output-options:
   user-templates:
