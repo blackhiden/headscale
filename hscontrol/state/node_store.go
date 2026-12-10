@@ -140,6 +140,8 @@ type NodeStore struct {
 
 	batchSize    int
 	batchTimeout time.Duration
+	// batches counts applied batches: the writes a caller waited a tick for.
+	batches atomic.Uint64
 
 	// deleting holds the nodes a guarded delete has claimed while their
 	// rows are deleted; only the writer goroutine touches it.
@@ -276,7 +278,8 @@ type work struct {
 	// "" guards nothing.
 	revision string
 	// For updateIf: refuses the write when it returns an error, else its
-	// changes to the copy it is given are stored.
+	// changes to the copy it is given are stored. For beginDelIf, when set,
+	// refuses the claim.
 	check func(*types.Node) error
 	// For updateIf: a name the check sets is bumped when taken, as a
 	// registration's is, rather than refused.
@@ -589,6 +592,13 @@ func (s *NodeStore) BeginDeleteIf(id types.NodeID, revision string) (types.NodeV
 	return s.writeIf(work{op: beginDelIf, nodeID: id, revision: revision})
 }
 
+// BeginDeleteWhen is [NodeStore.BeginDeleteIf] guarded by check, which reads
+// the node as the writer holds it: an error it returns claims nothing and is
+// returned.
+func (s *NodeStore) BeginDeleteWhen(id types.NodeID, check func(*types.Node) error) (types.NodeView, error) {
+	return s.writeIf(work{op: beginDelIf, nodeID: id, check: check})
+}
+
 // CancelDelete gives back a node that [NodeStore.BeginDeleteIf] claimed,
 // unchanged.
 func (s *NodeStore) CancelDelete(id types.NodeID) {
@@ -728,6 +738,7 @@ func (s *NodeStore) applyBatch(batch []work) {
 	defer timer.ObserveDuration()
 
 	nodeStoreBatchSize.Observe(float64(len(batch)))
+	s.batches.Add(1)
 
 	prev := s.data.Load()
 	nodes := make(map[types.NodeID]types.Node)
@@ -934,6 +945,13 @@ func (s *NodeStore) applyGuarded(w *work, nodes map[types.NodeID]types.Node, rel
 	}
 
 	if w.op == beginDelIf {
+		if w.check != nil {
+			err = w.check(&n)
+			if err != nil {
+				return err
+			}
+		}
+
 		s.deleting[w.nodeID] = struct{}{}
 
 		return nil

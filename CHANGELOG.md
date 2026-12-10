@@ -1286,7 +1286,7 @@ or, negated, passes for every node: change the field, not only the command.
 
 `tailscale cert` and HTTPS with `tailscale serve` now work. Headscale publishes
 the ACME DNS-01 challenge through a built-in DNS provider: `acmedns`,
-`cloudflare`, `gigahost`, `googleclouddns`, `hetzner`, `powerdns` or `rfc2136`. `dns.base_domain` must be a public domain you control. [#3554](https://github.com/juanfont/headscale/pull/3554)
+`cloudflare`, `digitalocean`, `gigahost`, `googleclouddns`, `hetzner`, `ovh`, `porkbun`, `powerdns` or `rfc2136`. `dns.base_domain` must be a public domain you control. [#3554](https://github.com/juanfont/headscale/pull/3554)
 
 ### Update clients remotely
 
@@ -1521,6 +1521,7 @@ maps each one to its replacement.
 - V2 hides spent, expired, and revoked auth keys. OAuth key lists need `all=true` for keys created without tokens. Tags do not limit lists. V1 and `headscale auth keys list` hide revoked keys. `auth keys list --all` shows them. Deleting referenced ephemeral keys revokes them. Referenced rows stay. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - A write to a node (rename, expiry, routes, tags) whose node was deleted after it was read is "not found" in every API, where it succeeded before. `/api/v1` answers `404` to approve, reject or register of an auth request that was answered or timed out already, and `400` to a register of an SSH check.
 - The v2 tag write of a device by an OAuth token, `POST /api/v2/device/{id}/tags`, is checked again when an admin changes the device between its check and its write. A device that keeps changing answers `409` with a message, not `500`: send the request again.
+- The v2 policy write, `POST /api/v2/tailnet/-/acl`, checks `If-Match` before the policy, as Tailscale does: an invalid policy sent with a stale ETag answers `412`, not `400`. With the current ETag it still answers `400`; `POST /api/v2/tailnet/-/acl/validate` is unchanged.
 - A tagged OAuth client issues tokens only for its tags. Its `all` scope still lets a token create an OAuth client with other tags or none, as on Tailscale: give `all` only to a client that may have every tag. OAuth retagging requires permission for all current and requested tags. It replaces the set. Disallowed tags return HTTP 400. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - OAuth clients keep their newest 1,000 tokens. At the limit, new tokens invalidate the oldest, even before expiry. Use separate clients for long-lived integrations. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - V2 device `name` contains the MagicDNS FQDN without its trailing dot. Tagged device `user` shows its join-key creator, when known. Admin-created tagged keys include `userId`. `fields=all` returns empty route lists as `[]`. [#3619](https://github.com/juanfont/headscale/pull/3619)
@@ -1567,7 +1568,7 @@ maps each one to its replacement.
 - The flake's `overlays.default` builds Headscale with your nixpkgs and Headscale's pinned Go, and adds only `headscale` and `hi`. It no longer replaces `go_latest`, `gotestsum`, `gotests`, `gofumpt`, `gotools` or `golangci-lint-langserver`.
 - The flake's pins are [tack](https://github.com/manic-systems/tack) pins in `.tack/`, fetched only when used; `flake.lock` holds only an empty placeholder. `inputs.headscale.inputs.{nixpkgs,go,flake-utils}.follows` still replace them.
 - The systemd units use `Type=notify`: `headscale serve` sends `READY=1` once every listener is bound and `STOPPING=1` when it starts to stop. A unit file of your own needs the same, or a headscale older than 0.30 under the new unit never reports ready. [#3782](https://github.com/juanfont/headscale/pull/3782)
-- `headscale serve` refuses to start while another headscale serves its `unix_socket` or holds its database: a lock file next to a SQLite database, an advisory lock on PostgreSQL. [#3782](https://github.com/juanfont/headscale/pull/3782)
+- `headscale serve` refuses to start while another headscale serves its `unix_socket` or holds its database: a lock file next to a SQLite database file (not `:memory:`), an advisory lock on PostgreSQL. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A second SIGINT or SIGTERM during the stop ends the process at once. SIGQUIT exits with a goroutine dump, as Go programs do, instead of stopping gracefully. SIGHUP during startup no longer kills the server. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - The stop waits at most 25 seconds for clients, up from 3, then closes what is left: HTTP connections, Noise tunnels and DERP clients. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - Go embedders: `hscontrol.NewHeadscale`, `state.NewState` and `db.NewHeadscaleDatabase` take a context, which stops startup. [#3782](https://github.com/juanfont/headscale/pull/3782)
@@ -1677,6 +1678,7 @@ Every option below is under `services.headscale`.
 
 - `/ready` answers 503 while headscale starts or stops, for a readiness probe or load balancer. `/health` stays a liveness check. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A stop with `tailsql.enabled` exits 0 instead of 1. A failed start closes the database and removes the unix socket it bound. [#3782](https://github.com/juanfont/headscale/pull/3782)
+- A pre-auth key is accepted with whitespace around it. The Android app sends a pasted key untrimmed and shows no error when it is refused. [#3726](https://github.com/juanfont/headscale/pull/3726)
 - A SIGHUP reloads the certificate from `tls.cert_path` and `tls.key_path` without a restart. A certificate that cannot be loaded or is not valid is logged as an error, and the previous one keeps serving. [#3027](https://github.com/juanfont/headscale/issues/3027)
 - The NixOS module's `headscale` service supports `systemctl reload`.
 - Peers carry their own capability version, not the version of the node that receives the map. Newer clients use it to pick per-peer features such as hybrid WireGuard handshakes. With the wrong version, a newer client could not connect to an older one.
@@ -1688,6 +1690,7 @@ Every option below is under `services.headscale`.
 - A node name follows a new hostname at login, unless an administrator set the name. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - `AllowedIPs` list the node's own addresses first. `tailscale whois` reads them in this order. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A logout from a deleted device does not register the device again. [#3649](https://github.com/juanfont/headscale/pull/3649)
+- A logout that arrives after the device logged in again under a new node key no longer logs out or deletes the new login.
 - SSH `localpart:` rules ignore email local parts that are only digits. `0@domain` no longer maps to `root`. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - `user:*@domain` matches the users of that email domain. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - Tagged nodes do not get `is-admin`. [#3649](https://github.com/juanfont/headscale/pull/3649)

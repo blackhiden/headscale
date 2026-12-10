@@ -2971,12 +2971,66 @@ dns:
 			wantProvider: "*hetzner.Provider",
 		},
 		{
+			name: "ovh without keys",
+			yaml: base + `  challenge:
+    provider:
+      name: ovh
+      endpoint: ovh-eu
+`,
+			env:     map[string]string{"OVH_APPLICATION_KEY": "", "OVH_APPLICATION_SECRET": "", "OVH_CONSUMER_KEY": ""},
+			wantErr: "ovh: missing application_key, application_secret, consumer_key",
+		},
+		{
+			// The provider's client reads its settings from these variables when they are unset.
+			name: "ovh settings from its own variables",
+			yaml: base + `  challenge:
+    provider:
+      name: ovh
+`,
+			env: map[string]string{
+				"OVH_ENDPOINT":           "ovh-eu",
+				"OVH_APPLICATION_KEY":    "marker-key",
+				"OVH_APPLICATION_SECRET": "marker-secret",
+				"OVH_CONSUMER_KEY":       "marker-consumer",
+			},
+			wantZone:     "ts.example.com",
+			wantProvider: "*ovh.Provider",
+		},
+		{
+			name: "digitalocean without auth_token",
+			yaml: base + `  challenge:
+    provider:
+      name: digitalocean
+`,
+			wantErr: "digitalocean: missing auth_token",
+		},
+		{
 			name: "gigahost without api_key",
 			yaml: base + `  challenge:
     provider:
       name: gigahost
 `,
 			wantErr: "gigahost: missing api_key",
+		},
+		{
+			name: "porkbun without api_secret_key",
+			yaml: base + `  challenge:
+    provider:
+      name: porkbun
+      api_key: marker-key
+`,
+			wantErr: "porkbun: missing api_secret_key",
+		},
+		{
+			name: "porkbun secret from env",
+			yaml: base + `  challenge:
+    provider:
+      name: porkbun
+      api_key: marker-key
+`,
+			env:          map[string]string{"HEADSCALE_DNS_CHALLENGE_PROVIDER_API_SECRET_KEY": "marker-secret"},
+			wantZone:     "ts.example.com",
+			wantProvider: "*porkbun.Provider",
 		},
 		{
 			name: "env overrides yaml",
