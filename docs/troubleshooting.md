@@ -230,9 +230,12 @@ journalctl -u headscale -n 50
 
 **Symptoms:**
 
-- Startup fails with `unknown configuration key derp.server.auto_update_enabled`
-- Similar errors for `derp.server.update_frequency`,
-  `node.routes.probe_interval`, or `node.routes.probe_timeout`
+- Startup fails with a removed-key error for
+  `derp.server.automatically_add_embedded_derp_region` or
+  `disable_check_updates`
+- Similar errors for `derp.server.auto_update_enabled`,
+  `derp.server.update_frequency`, `node.routes.probe_interval`, or
+  `node.routes.probe_timeout`
 
 **Cause:**
 
@@ -246,8 +249,10 @@ warnings, update the config to the current locations:
 
 | Legacy key | Current key |
 | --- | --- |
-| `derp.server.auto_update_enabled` | `derp.auto_update_enabled` |
-| `derp.server.update_frequency` | `derp.update_frequency` |
+| `derp.server.auto_update_enabled` | `derp.refresh_interval` (`false` disables refreshing) |
+| `derp.server.update_frequency` | `derp.refresh_interval` |
+| `derp.server.automatically_add_embedded_derp_region` | `derp.server.add_region_to_map` |
+| `disable_check_updates` | `check_updates` (value is inverted) |
 | `node.routes.probe_interval` | `node.routes.ha.probe_interval` |
 | `node.routes.probe_timeout` | `node.routes.ha.probe_timeout` |
 

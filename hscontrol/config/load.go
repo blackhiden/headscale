@@ -276,9 +276,18 @@ func (s *configSource) applyLegacyAliases(m map[string]any) {
 			continue
 		}
 
+		if alias.Invert {
+			if enabled, ok := value.(bool); ok {
+				value = !enabled
+			}
+		}
+
 		setConfigPath(m, newPath, value)
-		s.warnings = append(s.warnings, fmt.Sprintf(
-			"configuration key %s is deprecated; use %s", alias.Old, alias.New))
+		warning := fmt.Sprintf("configuration key %s is deprecated; use %s", alias.Old, alias.New)
+		if alias.Invert {
+			warning += " with the opposite value"
+		}
+		s.warnings = append(s.warnings, warning)
 	}
 }
 

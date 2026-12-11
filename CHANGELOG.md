@@ -11,11 +11,10 @@
 
 ### Configuration compatibility
 
-- Accept the fork's legacy config key locations as deprecated aliases so
-  existing deployments continue to load after the upstream config refactor:
-  `derp.server.auto_update_enabled`, `derp.server.update_frequency`,
-  `node.routes.probe_interval`, and `node.routes.probe_timeout`. Each legacy key
-  emits a warning naming its replacement.
+- Keep deprecated aliases for the fork's prior DERP refresh and HA route keys;
+  also map `derp.server.automatically_add_embedded_derp_region` to
+  `derp.server.add_region_to_map` and invert `disable_check_updates` into
+  `check_updates`. Existing configs start with deprecation warnings.
 
 ### Upstream synchronization
 

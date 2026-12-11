@@ -414,18 +414,21 @@ notes and the decision log.
   `hscontrol/config/load_test.go`, `CHANGELOG.md`, `docs/troubleshooting.md`.
 - **Required tokens:** `legacyAliases`, `applyLegacyAliases`,
   `derp.server.auto_update_enabled`, `derp.server.update_frequency`,
-  `derp.refresh_interval`, `node.routes.probe_interval`,
-  `node.routes.probe_timeout`.
+  `derp.server.automatically_add_embedded_derp_region`,
+  `disable_check_updates`, `derp.refresh_interval`,
+  `node.routes.probe_interval`, `node.routes.probe_timeout`.
 - **Contract:** Existing fork configs using the pre-refactor key locations must
-  keep loading. Legacy DERP server keys rewrite to `derp.refresh_interval`;
-  route probe keys rewrite to `node.routes.ha.probe_interval` and
-  `node.routes.ha.probe_timeout`, emitting one deprecation warning per key. If
-  both legacy and current keys are present, the current key wins.
+  keep loading. Legacy DERP refresh keys rewrite to `derp.refresh_interval`;
+  embedded DERP region config rewrites to `derp.server.add_region_to_map`;
+  `disable_check_updates` is inverted into `check_updates`; route probe keys
+  rewrite to `node.routes.ha.probe_interval` and
+  `node.routes.ha.probe_timeout`. Each emits one deprecation warning. If both
+  legacy and current keys are present, the current key wins.
 - **Conflict rule:** Never accept an upstream config-loader change that removes
   `legacyAliases` or `applyLegacyAliases` without an explicit retirement entry
-  in the decision log. Keep the four alias mappings and the regression test.
+  in the decision log. Keep all six aliases and their regression tests.
 - **Restore:** `git checkout 7aa662f2 -- hscontrol/config/keys.go hscontrol/config/load.go hscontrol/config/load_test.go`
-- **Verify:** `go test ./hscontrol/config -run '^TestConfigSource$/fork_legacy_key_aliases$' -count=1`
+- **Verify:** `go test ./hscontrol/config -run '^TestConfigSource$' -count=1`
   and `headscale check config -f <config-with-legacy-keys>`.
 
 ## 4. One-Command Preservation Audit
@@ -478,6 +481,8 @@ need_token hscontrol/types/types_clone.go 'src.User.Clone()'
 need_token hscontrol/servertest/sshcheck_test.go 'testify/assert'
 need_token hscontrol/noise_test.go 'capver'
 need_token hscontrol/config/keys.go 'derp.server.auto_update_enabled'
+need_token hscontrol/config/keys.go 'derp.server.automatically_add_embedded_derp_region'
+need_token hscontrol/config/keys.go 'disable_check_updates'
 need_token hscontrol/config/load.go 'applyLegacyAliases'
 need_token docs/ref/extending.md 'Extension points'
 need_token docs/usage/observability.md 'headscale_updatecheck_requests_total'
@@ -700,7 +705,10 @@ Notes for the 2026-12-11 `ab0b280f` merge:
 - Validation: preservation audit PASS; `pnpm run check:fork` PASS;
   `go build ./cmd/headscale` PASS;
   `go test -gcflags='-e' -run '^$' ./...` PASS.
-- Follow-up work: none for fork feature preservation.
+- Follow-up work: after deployment, configs using
+  `derp.server.automatically_add_embedded_derp_region` and
+  `disable_check_updates` failed startup. Both are now deprecated aliases under
+  FP-017 and load with warnings.
 
 Copy this template for the next merge:
 

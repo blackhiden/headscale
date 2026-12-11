@@ -95,6 +95,40 @@ func TestConfigSource(t *testing.T) {
 			},
 		},
 		{
+			name: "legacy upstream keys",
+			file: "disable_check_updates: true\nderp:\n  server:\n    automatically_add_embedded_derp_region: true\n",
+			warns: []string{
+				"configuration key derp.server.automatically_add_embedded_derp_region is deprecated; use derp.server.add_region_to_map",
+				"configuration key disable_check_updates is deprecated; use check_updates with the opposite value",
+			},
+			check: func(t *testing.T, cfg *types.Config) {
+				assert.False(t, cfg.CheckUpdates)
+				assert.True(t, cfg.DERP.Server.AddRegionToMap)
+			},
+		},
+		{
+			name: "legacy update check false enables checks",
+			file: "disable_check_updates: false\n",
+			warns: []string{
+				"configuration key disable_check_updates is deprecated; use check_updates with the opposite value",
+			},
+			check: func(t *testing.T, cfg *types.Config) {
+				assert.True(t, cfg.CheckUpdates)
+			},
+		},
+		{
+			name: "current config keys win over legacy upstream keys",
+			file: "disable_check_updates: false\ncheck_updates: false\nderp:\n  server:\n    automatically_add_embedded_derp_region: false\n    add_region_to_map: true\n",
+			warns: []string{
+				"configuration key derp.server.automatically_add_embedded_derp_region is deprecated; derp.server.add_region_to_map is already set, ignoring derp.server.automatically_add_embedded_derp_region",
+				"configuration key disable_check_updates is deprecated; check_updates is already set, ignoring disable_check_updates",
+			},
+			check: func(t *testing.T, cfg *types.Config) {
+				assert.False(t, cfg.CheckUpdates)
+				assert.True(t, cfg.DERP.Server.AddRegionToMap)
+			},
+		},
+		{
 			name: "removed file key",
 			file: "grpc_listen_addr: :50443\n",
 			errs: []string{"grpc_listen_addr", "removed"},

@@ -220,11 +220,16 @@ var removedKeys = []removedKey{
 // legacyAlias is a fork config key that upstream moved. Unlike removedKey,
 // these keys are still accepted and rewritten so existing deployments keep
 // loading without a config edit.
-type legacyAlias struct{ Old, New string }
+type legacyAlias struct {
+	Old, New string
+	Invert   bool
+}
 
 var legacyAliases = []legacyAlias{
 	{Old: "derp.server.auto_update_enabled", New: "derp.refresh_interval"},
 	{Old: "derp.server.update_frequency", New: "derp.refresh_interval"},
 	{Old: "node.routes.probe_interval", New: "node.routes.ha.probe_interval"},
 	{Old: "node.routes.probe_timeout", New: "node.routes.ha.probe_timeout"},
+	{Old: "derp.server.automatically_add_embedded_derp_region", New: "derp.server.add_region_to_map"},
+	{Old: "disable_check_updates", New: "check_updates", Invert: true},
 }

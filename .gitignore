@@ -64,3 +64,6 @@ package.json
 
 # Rapid writes the input of a failed property here; a fix comes with a plain test instead.
 **/testdata/rapid/
+hscontrol/config/testdata/compat/**
+hscontrol/config/testdata/bad/**
+session.md
