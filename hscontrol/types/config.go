@@ -128,6 +128,11 @@ type CredentialsConfig struct {
 
 // NodeConfig contains configuration for node lifecycle and expiry.
 type NodeConfig struct {
+	// DeviceApproval makes each new device wait for an administrator's
+	// approval before it joins the tailnet. Devices registered by hand or
+	// with a pre-approved auth key are approved at once.
+	DeviceApproval bool `koanf:"device_approval"`
+
 	// Expiry is the key expiry given to a node that registers without one,
 	// whatever the method (auth key, CLI, web, OIDC). An expiry the client
 	// asks for, `oidc.use_expiry_from_token` and an admin's `headscale nodes
@@ -158,6 +163,15 @@ type HeadplaneConfig struct {
 // Config is the Headscale configuration, nested like the configuration
 // file; koanf tags name the keys. A duration needs a unit (30s, 3h, 90d),
 // except 0.
+//
+// Naming, held by TestConfigKeyNaming:
+//   - A feature switch is `<section>.enabled`.
+//   - Any other boolean is a positive verb phrase: require_x, use_x,
+//     check_x, add_x. No enable_, disable_, no_, skip_ or ignore_
+//     prefix, no _enabled suffix.
+//   - A name Tailscale or a wrapped library uses stays as it is.
+//   - A repeating timer is a duration named *_interval; 0 turns it off.
+//   - A listen address ends in listen_addr.
 type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Config value is redacted too
 	// ServerURL is the URL clients connect to, with its `http://` or
 	// `https://` scheme, e.g. `https://headscale.example.com:443`. A trailing
@@ -191,9 +205,9 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 	// source IP in logs and the `ip:publicAddress` posture attribute.
 	TrustedProxies []netip.Prefix `example:"[\"192.0.2.10/32\",\"2001:db8::10/128\"]" koanf:"trusted_proxies"`
 
-	// DisableUpdateCheck skips the check for a newer headscale release
-	// that commands make at start.
-	DisableUpdateCheck bool `koanf:"disable_check_updates"`
+	// CheckUpdates checks for a newer headscale release when `serve`
+	// and `version` start.
+	CheckUpdates bool `koanf:"check_updates"`
 
 	// Noise is the Noise protocol (TS2021) clients connect over.
 	Noise NoiseConfig `koanf:"noise"`
@@ -697,10 +711,10 @@ type ACMEConfig struct {
 	// `tls.acme.hostname`.
 	ChallengeType ACMEChallenge `example:"\"TLS-ALPN-01\"" koanf:"challenge_type"`
 
-	// HTTPListen is the host:port serving HTTP-01 challenges; the port
+	// HTTPListenAddr is the host:port serving HTTP-01 challenges; the port
 	// may be a name, as in `:http` for port 80. Other requests to it are
 	// redirected to `server_url`.
-	HTTPListen ListenAddr `example:"\"0.0.0.0:80\"" koanf:"http_listen"`
+	HTTPListenAddr ListenAddr `example:"\"0.0.0.0:80\"" koanf:"http_listen_addr"`
 
 	// URL is the CA's ACME directory. Empty uses Let's Encrypt.
 	URL HTTPURL `example:"\"https://acme-staging-v02.api.letsencrypt.org/directory\"" koanf:"url"`
@@ -726,9 +740,10 @@ type PKCEConfig struct {
 
 // OIDCConfig configures login through an OpenID Connect provider.
 type OIDCConfig struct {
-	// OnlyStartIfOIDCIsAvailable stops startup when the provider cannot be
-	// reached. False starts without OIDC, with CLI-based registration.
-	OnlyStartIfOIDCIsAvailable bool `koanf:"only_start_if_oidc_is_available"`
+	// RequireProviderAtStartup stops startup when the provider cannot be
+	// reached. False starts without OIDC, with CLI-based registration,
+	// until the next restart.
+	RequireProviderAtStartup bool `koanf:"require_provider_at_startup"`
 
 	// Issuer is the provider's issuer URL. Setting it turns OIDC on.
 	Issuer HTTPURL `example:"\"https://idp.example.com/realms/headscale\"" koanf:"issuer"`
@@ -754,20 +769,20 @@ type OIDCConfig struct {
 	// Empty admits any domain.
 	AllowedDomains []string `example:"[\"example.com\"]" koanf:"allowed_domains"`
 
-	// AllowedUsers admits only users whose email address is listed. Empty
+	// AllowedEmails admits only users whose email address is listed. Empty
 	// admits any user.
-	AllowedUsers []string `example:"[\"alice@example.com\"]" koanf:"allowed_users"`
+	AllowedEmails []string `example:"[\"alice@example.com\"]" koanf:"allowed_emails"`
 
 	// AllowedGroups admits only members of at least one listed group,
 	// from the provider's `groups` claim: UserInfo first, the ID token as
 	// fallback. Empty admits any group.
 	AllowedGroups []string `example:"[\"headscale-users\"]" koanf:"allowed_groups"`
 
-	// EmailVerifiedRequired trusts an email only when the provider marks
+	// RequireVerifiedEmail trusts an email only when the provider marks
 	// it verified: an unverified one fails `oidc.allowed_domains` and
-	// `oidc.allowed_users` and is not copied to the user. Turn it off for a
+	// `oidc.allowed_emails` and is not copied to the user. Turn it off for a
 	// provider that does not send `email_verified`.
-	EmailVerifiedRequired bool `koanf:"email_verified_required"`
+	RequireVerifiedEmail bool `koanf:"require_verified_email"`
 
 	// UseExpiryFromToken expires an OIDC-registered node with its token,
 	// instead of `node.expiry`. Tokens are often short-lived, forcing
@@ -800,13 +815,9 @@ type DERPConfig struct {
 	// comments and trailing commas.
 	Paths []string `example:"[\"/etc/headscale/derp.yaml\"]" koanf:"paths" nix:"path"`
 
-	// AutoUpdate reloads `derp.urls` and `derp.paths` every
-	// `derp.update_frequency`.
-	AutoUpdate bool `koanf:"auto_update_enabled"`
-
-	// UpdateFrequency is how often `derp.auto_update_enabled` reloads the
-	// DERP map. Zero disables reloading.
-	UpdateFrequency time.Duration `example:"\"24h\"" koanf:"update_frequency"`
+	// RefreshInterval is how often `derp.urls` and `derp.paths` are
+	// reloaded. Zero disables reloading.
+	RefreshInterval time.Duration `example:"\"24h\"" koanf:"refresh_interval"`
 
 	// DERPMap is a DERP map set from Go, by an embedder or a test; it
 	// cannot be set from a file.
@@ -854,10 +865,10 @@ type DERPServerConfig struct {
 	// `derp.server.ipv4`.
 	IPv6 string `example:"\"2001:db8::1\"" koanf:"ipv6"`
 
-	// AutomaticallyAddEmbeddedDerpRegion adds the embedded server's region
+	// AddRegionToMap adds the embedded server's region
 	// to the DERP map. When it is false and `derp.server.enabled` is true,
 	// `derp.paths` is required: write the region there yourself.
-	AutomaticallyAddEmbeddedDerpRegion bool `koanf:"automatically_add_embedded_derp_region"`
+	AddRegionToMap bool `koanf:"add_region_to_map"`
 }
 
 // LogTailConfig controls client logging to Tailscale.
@@ -896,14 +907,14 @@ type AutoUpdateConfig struct {
 	// later change reaches only new clients.
 	Enabled bool `koanf:"enabled"`
 
-	// CheckVersions reads the newest stable Tailscale client from
+	// CheckClientVersions reads the newest stable Tailscale client from
 	// https://pkgs.tailscale.com/stable/?mode=json at start and every six
 	// hours, for the `updateAvailable` of a node in the API. Set it to false
 	// for a server that must not call out, or that cannot reach the
 	// internet; `updateAvailable` is then always false.
-	// `disable_check_updates` is about Headscale's own version and does not
+	// `check_updates` is about Headscale's own version and does not
 	// change it.
-	CheckVersions bool `koanf:"check_versions"`
+	CheckClientVersions bool `koanf:"check_client_versions"`
 }
 
 // CLIConfig is how the headscale CLI reaches the server: the local

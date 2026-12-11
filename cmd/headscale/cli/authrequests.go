@@ -94,11 +94,11 @@ the example, $id holds the auth ID.`,
 		}
 
 		return command.Said{
-			What: answered(r),
-		}, answeredAgain(
-			c,
-			clientv0.Done(c.API.ApproveAuthRequestWithResponse(c, string(in.AuthID))),
-		)
+				What: answered(r),
+			}, answeredAgain(
+				c,
+				clientv0.Done(c.API.ApproveAuthRequestWithResponse(c, string(in.AuthID))),
+			)
 	},
 	Done: func(_ authIDIn, out command.Said, _ time.Time) string { return out.What + " approved." },
 })
@@ -144,11 +144,11 @@ the examples, $id holds the auth ID.`,
 		}
 
 		return command.Said{
-			What: answered(r),
-		}, answeredAgain(
-			c,
-			clientv0.Done(c.API.RejectAuthRequestWithResponse(c, string(in.AuthID))),
-		)
+				What: answered(r),
+			}, answeredAgain(
+				c,
+				clientv0.Done(c.API.RejectAuthRequestWithResponse(c, string(in.AuthID))),
+			)
 	},
 	Done: func(_ authIDIn, out command.Said, _ time.Time) string { return out.What + " rejected." },
 })

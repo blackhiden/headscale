@@ -9,10 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/danielgtaylor/huma/v2"
 	apiv1 "github.com/blackhiden/headscale/hscontrol/api/v1"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util"
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -155,7 +155,7 @@ func TestAPIV1RenameUser(t *testing.T) {
 		assert.Equal(t, "alice", got.Name)
 	})
 
-	for _, name := range []string{"b", "1bob", "bob!", "bob@@example.com"} {
+	for _, name := range []string{"b", "-bob", "bob!", "bob@@example.com"} {
 		t.Run("invalid name "+name+" refused", func(t *testing.T) {
 			h := newAPIV1Harness(t)
 			seedUsers("alice")(t, h.app)

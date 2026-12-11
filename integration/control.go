@@ -2,13 +2,13 @@ package integration
 
 import (
 	"context"
-	"net/netip"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/integration/hsic"
 	"github.com/ory/dockertest/v3"
+	"net/netip"
 	"tailscale.com/tailcfg"
 )
 

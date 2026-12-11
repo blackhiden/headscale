@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/danielgtaylor/huma/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/danielgtaylor/huma/v2"
 )
 
 // The v1 contract follows protojson: 64-bit integers are JSON strings (avoiding

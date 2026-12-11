@@ -414,10 +414,11 @@ notes and the decision log.
   `hscontrol/config/load_test.go`, `CHANGELOG.md`, `docs/troubleshooting.md`.
 - **Required tokens:** `legacyAliases`, `applyLegacyAliases`,
   `derp.server.auto_update_enabled`, `derp.server.update_frequency`,
-  `node.routes.probe_interval`, `node.routes.probe_timeout`.
+  `derp.refresh_interval`, `node.routes.probe_interval`,
+  `node.routes.probe_timeout`.
 - **Contract:** Existing fork configs using the pre-refactor key locations must
-  keep loading. The loader rewrites them to `derp.auto_update_enabled`,
-  `derp.update_frequency`, `node.routes.ha.probe_interval`, and
+  keep loading. Legacy DERP server keys rewrite to `derp.refresh_interval`;
+  route probe keys rewrite to `node.routes.ha.probe_interval` and
   `node.routes.ha.probe_timeout`, emitting one deprecation warning per key. If
   both legacy and current keys are present, the current key wins.
 - **Conflict rule:** Never accept an upstream config-loader change that removes
@@ -577,6 +578,7 @@ Append one row for every upstream merge. Never delete old rows.
 | 2026-11-27 | `d9bf885c` | this commit | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-11-28 | `00822e63` | this commit | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-12-08 | `01eff91a` | `2c379c8d` | `FP-001`–`FP-017` | none | none | PASS | Cline |
+| 2026-12-11 | `ab0b280fcdabb1509adfb4c2b3031a3d5fb7618e` | this merge | `FP-001`–`FP-017` | none | module/import conflict resolutions; FP-017 refresh interval compatibility | PASS | Cline |
 
 Notes for the 2026-12-08 `01eff91a` merge:
 
@@ -686,6 +688,19 @@ Notes for the 2026-11-28 `00822e63` merge:
   remains the known environment-only failure that also reproduces on clean
   upstream.
 - Follow-up work: none for the merge itself.
+
+Notes for the 2026-12-11 `ab0b280f` merge:
+
+- Upstream changes accepted: the complete upstream merge at `ab0b280f`.
+- Upstream changes rejected to preserve fork behavior: none. All Go module
+  imports and new fork conflict resolutions use `github.com/blackhiden/headscale`.
+- Features explicitly retired: none.
+- FP-017 was adapted to upstream's `derp.refresh_interval` key while preserving
+  the legacy `derp.server.*` aliases.
+- Validation: preservation audit PASS; `pnpm run check:fork` PASS;
+  `go build ./cmd/headscale` PASS;
+  `go test -gcflags='-e' -run '^$' ./...` PASS.
+- Follow-up work: none for fork feature preservation.
 
 Copy this template for the next merge:
 

@@ -8,13 +8,6 @@ package android
 import (
 	"encoding/json"
 	"fmt"
-	"net/netip"
-	"os"
-	"regexp"
-	"strconv"
-	"strings"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/integration"
 	"github.com/blackhiden/headscale/integration/androidic"
@@ -23,7 +16,14 @@ import (
 	"github.com/blackhiden/headscale/integration/tsic"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"net/netip"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
 	"tailscale.com/tailcfg"
+	"testing"
+	"time"
 )
 
 const user = "user1"

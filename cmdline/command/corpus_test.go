@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	gocmp "github.com/google/go-cmp/cmp"
 	"github.com/blackhiden/headscale/cmdline"
 	"github.com/blackhiden/headscale/cmdline/table"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	gocmp "github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/require"
 )
 

@@ -2,9 +2,6 @@ package integration
 
 import (
 	"fmt"
-	"strings"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"
@@ -13,7 +10,10 @@ import (
 	"github.com/blackhiden/headscale/integration/tsic"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"strings"
 	"tailscale.com/tailcfg"
+	"testing"
+	"time"
 )
 
 func TestNodeCommand(t *testing.T) {

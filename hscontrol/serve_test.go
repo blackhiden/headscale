@@ -23,9 +23,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/go-cmp/cmp"
 	"github.com/blackhiden/headscale/hscontrol/config"
 	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/google/go-cmp/cmp"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
@@ -111,9 +111,9 @@ database:
 derp:
   urls: []
   paths: [`+derp+`]
-disable_check_updates: true
+check_updates: false
 auto_update:
-  check_versions: false
+  check_client_versions: false
 cli:
   api_key: file:/run/secrets/headscale_api_key
 `), 0o600))
@@ -153,12 +153,12 @@ func serveTestConfig(t *testing.T, stunAddr string) *types.Config {
 	cfg.UnixSocket = filepath.Join(dir, "hs.sock")
 	cfg.DERP.URLs = nil
 	cfg.DERP.Server = types.DERPServerConfig{
-		Enabled:                            true,
-		AutomaticallyAddEmbeddedDerpRegion: true,
-		PrivateKeyPath:                     filepath.Join(dir, "derp.key"),
-		RegionID:                           999,
-		RegionCode:                         "test",
-		STUNAddr:                           types.ListenAddr(stunAddr),
+		Enabled:        true,
+		AddRegionToMap: true,
+		PrivateKeyPath: filepath.Join(dir, "derp.key"),
+		RegionID:       999,
+		RegionCode:     "test",
+		STUNAddr:       types.ListenAddr(stunAddr),
 	}
 
 	return &cfg
@@ -433,8 +433,7 @@ func TestServeStopsAHeldDERPRefresh(t *testing.T) {
 
 	cfg := serveTestConfig(t, "127.0.0.1:0")
 	cfg.DERP.URLs = []types.HTTPURL{types.HTTPURL(first.URL), types.HTTPURL(second.URL)}
-	cfg.DERP.AutoUpdate = true
-	cfg.DERP.UpdateFrequency = time.Millisecond
+	cfg.DERP.RefreshInterval = time.Millisecond
 
 	app, err := NewHeadscale(t.Context(), cfg)
 	require.NoError(t, err)
@@ -490,8 +489,7 @@ func TestServeRefusesADERPPipe(t *testing.T) {
 
 	cfg := serveTestConfig(t, "127.0.0.1:0")
 	cfg.DERP.Paths = []string{fifo}
-	cfg.DERP.AutoUpdate = true
-	cfg.DERP.UpdateFrequency = time.Millisecond
+	cfg.DERP.RefreshInterval = time.Millisecond
 
 	app, err := NewHeadscale(t.Context(), cfg)
 	require.NoError(t, err)

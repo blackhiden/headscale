@@ -354,14 +354,19 @@ func registerNodeReadOps(api huma.API, b Backend) {
 		Tags:        []string{"Nodes"},
 		Security:    bearerAuth,
 	}, func(ctx context.Context, in *listNodesInput) (*listNodesOutput, error) {
-		nodes := b.State.ListNodes()
+		// One snapshot, so a failover mid-list cannot show a prefix under
+		// two routers or none.
+		snap := b.State.NodeSnapshot()
+
+		nodes := snap.ListNodes()
+
 		if in.User != "" {
 			user, err := b.State.GetUserByName(in.User)
 			if err != nil {
 				return nil, mapError("listing nodes", err)
 			}
 
-			nodes = b.State.ListNodesByUser(types.UserID(user.ID))
+			nodes = snap.ListNodesByUser(types.UserID(user.ID))
 		}
 
 		out := &listNodesOutput{}
@@ -379,7 +384,7 @@ func registerNodeReadOps(api huma.API, b Backend) {
 
 			// SubnetRoutes is the routes actively served, exit routes included.
 			n.SubnetRoutes = util.PrefixesToString(
-				append(b.State.GetNodePrimaryRoutes(node.ID()), node.ExitRoutes()...),
+				append(snap.PrimaryRoutesForNode(node.ID()), node.ExitRoutes()...),
 			)
 
 			out.Body.Nodes[i] = n
@@ -776,8 +781,8 @@ func nodeFromView(view types.NodeView) Node {
 		GivenName:       view.GivenName(),
 		Online:          view.IsOnline().Valid() && view.IsOnline().Get(),
 		Ephemeral:       view.IsEphemeral(),
-		ApprovedRoutes:  nonNilStrings(util.PrefixesToString(view.ApprovedRoutes().AsSlice())),
-		AvailableRoutes: nonNilStrings(util.PrefixesToString(view.AnnouncedRoutes())),
+		ApprovedRoutes:  nonNilStrings(util.PrefixViewToString(view.ApprovedRoutes())),
+		AvailableRoutes: nonNilStrings(util.PrefixViewToString(view.AnnouncedRoutes())),
 		SubnetRoutes:    []string{},
 		Tags:            nonNilStrings(view.Tags().AsSlice()),
 	}

@@ -83,14 +83,13 @@ func TestConfigSource(t *testing.T) {
 			name: "fork legacy key aliases",
 			file: "derp:\n  server:\n    auto_update_enabled: true\n    update_frequency: 3h\nnode:\n  routes:\n    probe_interval: 10s\n    probe_timeout: 5s\n",
 			warns: []string{
-				"derp.server.auto_update_enabled is deprecated; use derp.auto_update_enabled",
-				"derp.server.update_frequency is deprecated; use derp.update_frequency",
+				"derp.server.auto_update_enabled is deprecated; use derp.refresh_interval",
+				"derp.server.update_frequency is deprecated; use derp.refresh_interval",
 				"node.routes.probe_interval is deprecated; use node.routes.ha.probe_interval",
 				"node.routes.probe_timeout is deprecated; use node.routes.ha.probe_timeout",
 			},
 			check: func(t *testing.T, cfg *types.Config) {
-				assert.True(t, cfg.DERP.AutoUpdate)
-				assert.Equal(t, 3*time.Hour, cfg.DERP.UpdateFrequency)
+				assert.Equal(t, 3*time.Hour, cfg.DERP.RefreshInterval)
 				assert.Equal(t, 10*time.Second, cfg.Node.Routes.HA.ProbeInterval)
 				assert.Equal(t, 5*time.Second, cfg.Node.Routes.HA.ProbeTimeout)
 			},
@@ -1919,7 +1918,7 @@ tls:
   acme:
     hostname: %q
     challenge_type: %q
-    http_listen: %q
+    http_listen_addr: %q
 noise:
   private_key_path: noise_private.key
 prefixes:
@@ -3338,9 +3337,9 @@ dns:
 			name: "defaults",
 			yaml: base,
 			want: types.TLSConfig{ACME: types.ACMEConfig{
-				ChallengeType: types.HTTP01ChallengeType,
-				HTTPListen:    ":http",
-				CacheDir:      "/var/lib/headscale/cache",
+				ChallengeType:  types.HTTP01ChallengeType,
+				HTTPListenAddr: ":http",
+				CacheDir:       "/var/lib/headscale/cache",
 			}},
 		},
 		{
@@ -3389,9 +3388,9 @@ tls_letsencrypt_cache_dir: /var/lib/headscale/.cache
 				CertPath: "/env/cert.pem",
 				KeyPath:  "/env/key.pem",
 				ACME: types.ACMEConfig{
-					ChallengeType: types.HTTP01ChallengeType,
-					HTTPListen:    ":http",
-					CacheDir:      "/var/lib/headscale/cache",
+					ChallengeType:  types.HTTP01ChallengeType,
+					HTTPListenAddr: ":http",
+					CacheDir:       "/var/lib/headscale/cache",
 				},
 			},
 		},
@@ -3454,7 +3453,7 @@ func TestBoolConfigValidation(t *testing.T) {
 			}
 
 			t.Run(source+"/"+tt.value, func(t *testing.T) {
-				t.Setenv("HEADSCALE_OIDC_EMAIL_VERIFIED_REQUIRED", "")
+				t.Setenv("HEADSCALE_OIDC_REQUIRE_VERIFIED_EMAIL", "")
 
 				config := `server_url: https://headscale.example.com
 noise:
@@ -3468,11 +3467,11 @@ dns:
   override_local_dns: false
 `
 				if source == "file" && tt.value != "" {
-					config += "oidc:\n  email_verified_required: " + tt.value + "\n"
+					config += "oidc:\n  require_verified_email: " + tt.value + "\n"
 				}
 
 				if source == "env" {
-					t.Setenv("HEADSCALE_OIDC_EMAIL_VERIFIED_REQUIRED", tt.value)
+					t.Setenv("HEADSCALE_OIDC_REQUIRE_VERIFIED_EMAIL", tt.value)
 				}
 
 				path := filepath.Join(t.TempDir(), "config.yaml")
@@ -3481,21 +3480,21 @@ dns:
 				loaded, err := loadServer(path, true)
 				if tt.invalid {
 					require.Error(t, err)
-					assert.Contains(t, err.Error(), "oidc.email_verified_required")
+					assert.Contains(t, err.Error(), "oidc.require_verified_email")
 
 					return
 				}
 
 				require.NoError(t, err)
-				assert.Equal(t, tt.want, loaded.OIDC.EmailVerifiedRequired)
+				assert.Equal(t, tt.want, loaded.OIDC.RequireVerifiedEmail)
 			})
 		}
 	}
 }
 
-// TestServerConfigDisableUpdateCheck: the server config carries the setting
+// TestServerConfigCheckUpdates: the server config carries the setting
 // as the CLI config does, for Marshal and embedders.
-func TestServerConfigDisableUpdateCheck(t *testing.T) {
+func TestServerConfigCheckUpdates(t *testing.T) {
 	for _, want := range []bool{true, false} {
 		path := writeConfig(t, fmt.Sprintf(`server_url: https://headscale.example.com
 noise:
@@ -3507,16 +3506,16 @@ database:
 dns:
   magic_dns: false
   override_local_dns: false
-disable_check_updates: %t
+check_updates: %t
 `, want))
 		cfg, err := loadServer(path, true)
 		require.NoError(t, err)
-		assert.Equal(t, want, cfg.DisableUpdateCheck)
+		assert.Equal(t, want, cfg.CheckUpdates)
 	}
 }
 
 func TestLoadRejectsNonBoolean(t *testing.T) {
-	for _, key := range []string{"cli.insecure", "disable_check_updates"} {
+	for _, key := range []string{"cli.insecure", "check_updates"} {
 		t.Run(key, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "config.yaml")
 			require.NoError(t, os.WriteFile(path, nil, 0o600))
@@ -3627,7 +3626,8 @@ func unsetHeadscaleEnv(t *testing.T) {
 // hsic-* mirror integration/hsic's
 // MinimumConfigYAML and DefaultConfigEnv. <name>-strict is the same source
 // as updated for the strict loader, <name>-pruned without the keys removed
-// for having no effect. hsic-default-derp-urls is hsic-default-strict with
+// for having no effect, <name>-renamed (-renamed-cli for a -cli) with the keys
+// renamed for the naming rules of [types.Config]. hsic-default-derp-urls is hsic-default-strict with
 // HEADSCALE_DERP_URLS=[], as hsic writes it to clear the default map.
 // server-url-only and env-server-url-only set only server_url, in the file
 // and in a variable.
@@ -3910,7 +3910,7 @@ func compatView(cfg *types.Config) compatConfig {
 			Format: string(cfg.Log.Format),
 			Level:  cfg.Log.Level.Zerolog(),
 		},
-		DisableUpdateCheck: cfg.DisableUpdateCheck,
+		DisableUpdateCheck: !cfg.CheckUpdates,
 		Database: compatDatabaseConfig{
 			Type:  string(dbType),
 			Debug: cfg.Database.Debug,
@@ -3938,7 +3938,7 @@ func compatView(cfg *types.Config) compatConfig {
 		},
 		DERP: compatDERPConfig{
 			ServerEnabled:                      derp.Enabled,
-			AutomaticallyAddEmbeddedDerpRegion: derp.AutomaticallyAddEmbeddedDerpRegion,
+			AutomaticallyAddEmbeddedDerpRegion: derp.AddRegionToMap,
 			ServerRegionID:                     derp.RegionID,
 			ServerRegionCode:                   derp.RegionCode,
 			ServerRegionName:                   derp.RegionName,
@@ -3948,8 +3948,8 @@ func compatView(cfg *types.Config) compatConfig {
 			URLs:                               derpURLs,
 			Paths:                              cfg.DERP.Paths,
 			DERPMap:                            cfg.DERP.DERPMap,
-			AutoUpdate:                         cfg.DERP.AutoUpdate,
-			UpdateFrequency:                    cfg.DERP.UpdateFrequency,
+			AutoUpdate:                         cfg.DERP.RefreshInterval != 0,
+			UpdateFrequency:                    cfg.DERP.RefreshInterval,
 			IPv4:                               derp.IPv4,
 			IPv6:                               derp.IPv6,
 		},
@@ -3959,7 +3959,7 @@ func compatView(cfg *types.Config) compatConfig {
 			ACME: compatACMEConfig{
 				Hostname:      acme.Hostname,
 				ChallengeType: string(acme.ChallengeType),
-				HTTPListen:    string(acme.HTTPListen),
+				HTTPListen:    string(acme.HTTPListenAddr),
 				URL:           string(acme.URL),
 				Email:         acme.Email,
 				CacheDir:      cfg.AbsPath(acme.CacheDir),
@@ -3987,15 +3987,15 @@ func compatView(cfg *types.Config) compatConfig {
 		UnixSocket:           cfg.UnixSocket,
 		UnixSocketPermission: fs.FileMode(cfg.UnixSocketPermission),
 		OIDC: compatOIDCConfig{
-			OnlyStartIfOIDCIsAvailable: oidc.OnlyStartIfOIDCIsAvailable,
+			OnlyStartIfOIDCIsAvailable: oidc.RequireProviderAtStartup,
 			Issuer:                     string(oidc.Issuer),
 			ClientID:                   oidc.ClientID,
 			Scope:                      oidc.Scope,
 			ExtraParams:                extraParams,
 			AllowedDomains:             oidc.AllowedDomains,
-			AllowedUsers:               oidc.AllowedUsers,
+			AllowedUsers:               oidc.AllowedEmails,
 			AllowedGroups:              oidc.AllowedGroups,
-			EmailVerifiedRequired:      oidc.EmailVerifiedRequired,
+			EmailVerifiedRequired:      oidc.RequireVerifiedEmail,
 			UseExpiryFromToken:         oidc.UseExpiryFromToken,
 			PKCE:                       compatPKCEConfig{Enabled: oidc.PKCE.Enabled, Method: string(oidc.PKCE.Method)},
 		},

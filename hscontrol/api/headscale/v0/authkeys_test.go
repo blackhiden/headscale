@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blackhiden/headscale/hscontrol/db"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/go-cmp/cmp"
-	"github.com/blackhiden/headscale/hscontrol/db"
-	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
@@ -1042,6 +1042,7 @@ func TestAuthKeyAnswersWhole(t *testing.T) {
 			"firstUsed":   nil,
 			"reusable":    false,
 			"ephemeral":   false,
+			"preapproved": false,
 			"expiry":      expiry,
 			"created":     got["created"],
 			"revoked":     nil,

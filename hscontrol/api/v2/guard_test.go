@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/blackhiden/headscale/hscontrol/scope"
-	"github.com/stretchr/testify/require"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
 )
 
 // selfEnforcedKeyOps are the authenticated operations that intentionally declare

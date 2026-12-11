@@ -1,14 +1,14 @@
 package integration
 
 import (
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/integration/hsic"
 	"github.com/blackhiden/headscale/integration/integrationutil"
 	"github.com/blackhiden/headscale/integration/tsic"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"testing"
+	"time"
 )
 
 func TestPreAuthKeyCommand(t *testing.T) {

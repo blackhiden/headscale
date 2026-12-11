@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5/middleware"
 	apiv0 "github.com/blackhiden/headscale/hscontrol/api/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"

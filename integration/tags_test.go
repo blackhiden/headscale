@@ -1,9 +1,6 @@
 package integration
 
 import (
-	"sort"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/util"
@@ -13,7 +10,10 @@ import (
 	"github.com/oauth2-proxy/mockoidc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"sort"
 	"tailscale.com/tailcfg"
+	"testing"
+	"time"
 )
 
 const tagTestUser = "taguser"

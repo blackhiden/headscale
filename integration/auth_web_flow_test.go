@@ -1,11 +1,6 @@
 package integration
 
 import (
-	"net/netip"
-	"slices"
-	"strings"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/integration/hsic"
@@ -14,7 +9,12 @@ import (
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"net/netip"
+	"slices"
+	"strings"
 	"tailscale.com/types/key"
+	"testing"
+	"time"
 )
 
 func TestAuthWebFlowAuthenticationPingAll(t *testing.T) {

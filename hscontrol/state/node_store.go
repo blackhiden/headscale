@@ -1137,7 +1137,7 @@ func snapshotFromNodes(
 // servesRoutes reports whether n can carry its routes. Expiry is tested
 // apart from Online because an expired node keeps its control session.
 func servesRoutes(n *types.Node) bool {
-	return n.Online() && !n.IsExpired()
+	return n.Approved && n.Online() && !n.IsExpired()
 }
 
 // advertisers maps each non-exit prefix to the IDs of nodes that approve it
@@ -1185,7 +1185,7 @@ func electPrimaryRoutes(
 	prev map[netip.Prefix]types.NodeID,
 ) (map[netip.Prefix]types.NodeID, map[types.NodeID]bool) {
 	approvers := advertisers(nodes, slices.Sorted(maps.Keys(nodes)),
-		func(*types.Node) bool { return true })
+		func(n *types.Node) bool { return n.Approved })
 
 	available := func(id types.NodeID) bool {
 		n := nodes[id]
@@ -1357,7 +1357,7 @@ func (s *NodeStore) ListNodes() views.Slice[types.NodeView] {
 
 	nodeStoreOperations.WithLabelValues("list").Inc()
 
-	return views.SliceOf(s.data.Load().allNodes)
+	return s.data.Load().ListNodes()
 }
 
 // ListPeers returns a slice of all peers for a given node ID.
@@ -1464,6 +1464,16 @@ func (snap *Snapshot) Node(id types.NodeID) (types.NodeView, bool) {
 	nv, ok := snap.nodeViewsByID[id]
 
 	return nv, ok
+}
+
+// ListNodes is [NodeStore.ListNodes] in this snapshot.
+func (snap *Snapshot) ListNodes() views.Slice[types.NodeView] {
+	return views.SliceOf(snap.allNodes)
+}
+
+// ListNodesByUser is [NodeStore.ListNodesByUser] in this snapshot.
+func (snap *Snapshot) ListNodesByUser(uid types.UserID) views.Slice[types.NodeView] {
+	return views.SliceOf(snap.nodesByUser[uid])
 }
 
 // PrimaryRoutesForNode is [NodeStore.PrimaryRoutesForNode] in this
@@ -1610,5 +1620,5 @@ func (s *NodeStore) ListNodesByUser(uid types.UserID) views.Slice[types.NodeView
 
 	nodeStoreOperations.WithLabelValues("list_by_user").Inc()
 
-	return views.SliceOf(s.data.Load().nodesByUser[uid])
+	return s.data.Load().ListNodesByUser(uid)
 }

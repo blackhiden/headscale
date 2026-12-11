@@ -44,10 +44,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "verified email domain",
 			wantErr: false,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{"test.com"},
-				AllowedUsers:          []string{},
-				AllowedGroups:         []string{},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{"test.com"},
+				AllowedEmails:        []string{},
+				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
 				Email:         "user@test.com",
@@ -58,10 +58,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "verified email user",
 			wantErr: false,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{},
-				AllowedUsers:          []string{"user@test.com"},
-				AllowedGroups:         []string{},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{},
+				AllowedEmails:        []string{"user@test.com"},
+				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
 				Email:         "user@test.com",
@@ -72,10 +72,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "unverified email domain",
 			wantErr: true,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{"test.com"},
-				AllowedUsers:          []string{},
-				AllowedGroups:         []string{},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{"test.com"},
+				AllowedEmails:        []string{},
+				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
 				Email:         "user@test.com",
@@ -86,10 +86,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "group member",
 			wantErr: false,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{},
-				AllowedUsers:          []string{},
-				AllowedGroups:         []string{"test"},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{},
+				AllowedEmails:        []string{},
+				AllowedGroups:        []string{"test"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test"}},
 		},
@@ -97,10 +97,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "non group member",
 			wantErr: true,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{},
-				AllowedUsers:          []string{},
-				AllowedGroups:         []string{"nope"},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{},
+				AllowedEmails:        []string{},
+				AllowedGroups:        []string{"nope"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"testo"}},
 		},
@@ -108,10 +108,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "group member but bad domain",
 			wantErr: true,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{"user@good.com"},
-				AllowedUsers:          []string{},
-				AllowedGroups:         []string{"test group"},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{"user@good.com"},
+				AllowedEmails:        []string{},
+				AllowedGroups:        []string{"test group"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "bad@bad.com", EmailVerified: true},
 		},
@@ -119,10 +119,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "all checks pass",
 			wantErr: false,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{"test.com"},
-				AllowedUsers:          []string{"user@test.com"},
-				AllowedGroups:         []string{"test group"},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{"test.com"},
+				AllowedEmails:        []string{"user@test.com"},
+				AllowedGroups:        []string{"test group"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: true},
 		},
@@ -130,10 +130,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "all checks pass with unverified email",
 			wantErr: false,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: false,
-				AllowedDomains:        []string{"test.com"},
-				AllowedUsers:          []string{"user@test.com"},
-				AllowedGroups:         []string{"test group"},
+				RequireVerifiedEmail: false,
+				AllowedDomains:       []string{"test.com"},
+				AllowedEmails:        []string{"user@test.com"},
+				AllowedGroups:        []string{"test group"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: false},
 		},
@@ -141,10 +141,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "fail on unverified email",
 			wantErr: true,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{"test.com"},
-				AllowedUsers:          []string{"user@test.com"},
-				AllowedGroups:         []string{"test group"},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{"test.com"},
+				AllowedEmails:        []string{"user@test.com"},
+				AllowedGroups:        []string{"test group"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"test group"}, Email: "user@test.com", EmailVerified: false},
 		},
@@ -152,10 +152,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "unverified email user only",
 			wantErr: true,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{},
-				AllowedUsers:          []string{"user@test.com"},
-				AllowedGroups:         []string{},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{},
+				AllowedEmails:        []string{"user@test.com"},
+				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
 				Email:         "user@test.com",
@@ -166,10 +166,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "no filters configured",
 			wantErr: false,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{},
-				AllowedUsers:          []string{},
-				AllowedGroups:         []string{},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{},
+				AllowedEmails:        []string{},
+				AllowedGroups:        []string{},
 			},
 			claims: &types.OIDCClaims{
 				Email:         "anyone@anywhere.com",
@@ -180,10 +180,10 @@ func TestDoOIDCAuthorization(t *testing.T) {
 			name:    "multiple allowed groups second matches",
 			wantErr: false,
 			cfg: &types.OIDCConfig{
-				EmailVerifiedRequired: true,
-				AllowedDomains:        []string{},
-				AllowedUsers:          []string{},
-				AllowedGroups:         []string{"group1", "group2", "group3"},
+				RequireVerifiedEmail: true,
+				AllowedDomains:       []string{},
+				AllowedEmails:        []string{},
+				AllowedGroups:        []string{"group1", "group2", "group3"},
 			},
 			claims: &types.OIDCClaims{Groups: []string{"group2"}},
 		},
@@ -1260,6 +1260,36 @@ func TestOIDCLoginCompletesAfterReload(t *testing.T) {
 	}), "the pending node must be persisted after confirmation")
 }
 
+// TestOIDCRegistrationWaitsForApproval: an OIDC login approves nothing. With
+// device approval on, the node it registers waits for an administrator and
+// the page says so.
+func TestOIDCRegistrationWaitsForApproval(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		t.Run(strconv.FormatBool(on), func(t *testing.T) {
+			b := newOIDCBrowser(t)
+			b.app.state.SetDeviceApprovalForTesting(on)
+
+			_, link := b.pendingNode(t)
+			landed, form := b.confirmForm(t, link, "approval")
+
+			//nolint:noctx // test client
+			resp, err := b.client.PostForm(landed.String(), form)
+			require.NoError(t, err)
+
+			defer resp.Body.Close()
+
+			body, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, resp.StatusCode, "%s", body)
+			assert.Equal(t, on, strings.Contains(string(body), "Device approval required"))
+
+			nodes := b.app.state.ListNodes()
+			require.Equal(t, 1, nodes.Len())
+			assert.Equal(t, !on, nodes.At(0).Approved())
+		})
+	}
+}
+
 // TestRegisterConfirmGETIsNotADeadEnd covers the second, independent way
 // a registration is lost, reported with no ad blocker involved: the
 // confirmation endpoint used to be POST-only in the route table, so a
@@ -1427,7 +1457,7 @@ func TestOIDCEmailClaims(t *testing.T) {
 			provider, ok := b.app.authProvider.(*AuthProviderOIDC)
 			require.True(t, ok)
 
-			provider.cfg.EmailVerifiedRequired = true
+			provider.cfg.RequireVerifiedEmail = true
 			provider.cfg.AllowedDomains = []string{"corp.example"}
 
 			b.idp.QueueUser(&oidcUserWithInfo{
@@ -1495,7 +1525,7 @@ func TestOIDCLoginClearsUnverifiedEmail(t *testing.T) {
 	provider := &AuthProviderOIDC{
 		h: app,
 		cfg: &types.OIDCConfig{
-			EmailVerifiedRequired: true,
+			RequireVerifiedEmail: true,
 		},
 	}
 	claims := &types.OIDCClaims{
@@ -1568,7 +1598,7 @@ func TestOIDCCallbackDispatchesUserIdentityChange(t *testing.T) {
 	provider, ok := b.app.authProvider.(*AuthProviderOIDC)
 	require.True(t, ok)
 
-	provider.cfg.EmailVerifiedRequired = true
+	provider.cfg.RequireVerifiedEmail = true
 	user, _, err := provider.createOrUpdateUserFromClaim(&types.OIDCClaims{
 		Iss: b.idp.Issuer(), Sub: "identity-change", Username: "alice",
 		Email: "alice@old.example", EmailVerified: true,

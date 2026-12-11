@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/blackhiden/headscale/hscontrol/db"
 	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util"
+	"github.com/danielgtaylor/huma/v2/humatest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -417,7 +417,7 @@ func TestCreateUser(t *testing.T) {
 
 	t.Run("every bad field at once", func(t *testing.T) {
 		p := decodeProblem(t, api.Post(Prefix+"/users", auth, map[string]any{
-			"name":          "1x",
+			"name":          "-x",
 			"email":         "Dave <dave@example.com>",
 			"profilePicUrl": "javascript:alert(1)",
 		}), CodeInvalidField)

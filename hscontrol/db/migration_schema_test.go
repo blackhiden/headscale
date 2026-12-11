@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-gormigrate/gormigrate/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/go-gormigrate/gormigrate/v2"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )

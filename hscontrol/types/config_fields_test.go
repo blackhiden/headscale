@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/assert"
@@ -51,7 +52,7 @@ func TestConfigFields(t *testing.T) {
 		"unix_socket",
 		"unix_socket_permission",
 		"trusted_proxies",
-		"disable_check_updates",
+		"check_updates",
 		"noise.private_key_path",
 		"prefixes.v4",
 		"prefixes.v6",
@@ -60,6 +61,7 @@ func TestConfigFields(t *testing.T) {
 		"policy.mode",
 		"log.level",
 		"log.format",
+		"node.device_approval",
 		"node.expiry",
 		"node.ephemeral.inactivity_timeout",
 		"node.routes.ha.probe_interval",
@@ -74,11 +76,10 @@ func TestConfigFields(t *testing.T) {
 		"derp.server.private_key_path",
 		"derp.server.ipv4",
 		"derp.server.ipv6",
-		"derp.server.automatically_add_embedded_derp_region",
+		"derp.server.add_region_to_map",
 		"derp.urls",
 		"derp.paths",
-		"derp.auto_update_enabled",
-		"derp.update_frequency",
+		"derp.refresh_interval",
 		"database.type",
 		"database.debug",
 		"database.gorm.slow_threshold",
@@ -113,27 +114,27 @@ func TestConfigFields(t *testing.T) {
 		"tls.key_path",
 		"tls.acme.hostname",
 		"tls.acme.challenge_type",
-		"tls.acme.http_listen",
+		"tls.acme.http_listen_addr",
 		"tls.acme.url",
 		"tls.acme.email",
 		"tls.acme.cache_dir",
-		"oidc.only_start_if_oidc_is_available",
+		"oidc.require_provider_at_startup",
 		"oidc.issuer",
 		"oidc.client_id",
 		"oidc.client_secret",
 		"oidc.scope",
 		"oidc.extra_params",
 		"oidc.allowed_domains",
-		"oidc.allowed_users",
+		"oidc.allowed_emails",
 		"oidc.allowed_groups",
-		"oidc.email_verified_required",
+		"oidc.require_verified_email",
 		"oidc.use_expiry_from_token",
 		"oidc.pkce.enabled",
 		"oidc.pkce.method",
 		"logtail.enabled",
 		"taildrop.enabled",
 		"auto_update.enabled",
-		"auto_update.check_versions",
+		"auto_update.check_client_versions",
 		"tailsql.enabled",
 		"tailsql.state_dir",
 		"cli.address",
@@ -473,7 +474,7 @@ func TestConfigDocsStyle(t *testing.T) {
 		{
 			name:    "no Go field names",
 			check:   schema.goFieldNames,
-			rejects: []string{"Reloads every UpdateFrequency."},
+			rejects: []string{"Reloads every RefreshInterval."},
 			accepts: []string{"Requires MagicDNS and an IPv4 address."},
 		},
 		{
@@ -510,4 +511,34 @@ func TestConfigDocsStyle(t *testing.T) {
 		assert.Empty(t, undocumentedValues(tree))
 		assert.NotEmpty(t, ConfigValueDoc(reflect.TypeFor[PolicyMode](), "database"))
 	})
+}
+
+// TestConfigKeyNaming holds the naming rules in the comment of [Config]. It
+// rejects the shapes they ban; that a name reads as a verb phrase is left to
+// review.
+func TestConfigKeyNaming(t *testing.T) {
+	// Each exception with its reason.
+	except := map[string]string{
+		"database.gorm.skip_err_record_not_found": "debug-only; goes with a rework of query logging",
+	}
+
+	badBool := regexp.MustCompile(`^(enable|disable|no|skip|ignore)_|_enabled$`)
+	badDuration := regexp.MustCompile(`_(secs|seconds|ms|frequency)$`)
+
+	for _, f := range ConfigFields(&Config{}) {
+		if except[f.Path] != "" {
+			continue
+		}
+
+		name := f.Path[strings.LastIndex(f.Path, ".")+1:]
+
+		switch f.Field.Type {
+		case reflect.TypeFor[bool]():
+			assert.NotRegexp(t, badBool, name, "%s: boolean", f.Path)
+		case reflect.TypeFor[time.Duration]():
+			assert.NotRegexp(t, badDuration, name, "%s: duration", f.Path)
+		case reflect.TypeFor[ListenAddr]():
+			assert.Truef(t, strings.HasSuffix(name, "listen_addr"), "%s: listen address", f.Path)
+		}
+	}
 }

@@ -529,7 +529,7 @@ func validateOIDCAllowedGroups(
 	return NewHTTPError(http.StatusUnauthorized, "unauthorised group", errOIDCAllowedGroups)
 }
 
-// validateOIDCAllowedUsers checks that if AllowedUsers is provided,
+// validateOIDCAllowedUsers checks that if AllowedEmails is provided,
 // that the authenticated principal is part of that list.
 func validateOIDCAllowedUsers(
 	allowedUsers []string,
@@ -548,7 +548,7 @@ func validateOIDCAllowedUsers(
 //
 // - [validateOIDCAllowedGroups]
 //
-// The following tests are applied if cfg.EmailVerifiedRequired=false
+// The following tests are applied if cfg.RequireVerifiedEmail=false
 // or claims.email_verified=true:
 //
 // - [validateOIDCAllowedDomains]
@@ -567,9 +567,9 @@ func doOIDCAuthorization(
 		}
 	}
 
-	trustEmail := !cfg.EmailVerifiedRequired || bool(claims.EmailVerified)
+	trustEmail := !cfg.RequireVerifiedEmail || bool(claims.EmailVerified)
 
-	hasEmailTests := len(cfg.AllowedDomains) > 0 || len(cfg.AllowedUsers) > 0
+	hasEmailTests := len(cfg.AllowedDomains) > 0 || len(cfg.AllowedEmails) > 0
 	if !trustEmail && hasEmailTests {
 		return NewHTTPError(http.StatusUnauthorized, "unverified email", errOIDCUnverifiedEmail)
 	}
@@ -581,8 +581,8 @@ func doOIDCAuthorization(
 		}
 	}
 
-	if len(cfg.AllowedUsers) > 0 {
-		err := validateOIDCAllowedUsers(cfg.AllowedUsers, claims)
+	if len(cfg.AllowedEmails) > 0 {
+		err := validateOIDCAllowedUsers(cfg.AllowedEmails, claims)
 		if err != nil {
 			return err
 		}
@@ -670,7 +670,7 @@ func (a *AuthProviderOIDC) createOrUpdateUserFromClaim(
 		user = &types.User{}
 	}
 
-	user.FromClaim(claims, a.cfg.EmailVerifiedRequired)
+	user.FromClaim(claims, a.cfg.RequireVerifiedEmail)
 
 	if newUser {
 		user, c, err = a.h.state.CreateUser(*user)
@@ -1201,6 +1201,11 @@ func renderRegistrationSuccessTemplate(
 		result.Title = "Headscale - Node Registered"
 		result.Heading = "Node registered"
 		result.Verb = "Registered"
+	}
+
+	if !node.Approved() {
+		result.Heading = "Device approval required"
+		result.Message = fmt.Sprintf("Node %s (%s) is registered. Contact your administrator to approve this device.", node.StringID(), node.GivenName())
 	}
 
 	return bytes.NewBufferString(templates.AuthSuccess(result).Render())

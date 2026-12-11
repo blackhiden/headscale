@@ -11,14 +11,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/danielgtaylor/huma/v2"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/blackhiden/headscale/hscontrol/db"
 	"github.com/blackhiden/headscale/hscontrol/scope"
 	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
-	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/blackhiden/headscale/hscontrol/util/zlog/zf"
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/rs/zerolog/log"
 	"gorm.io/gorm"
 	"tailscale.com/types/views"
@@ -408,8 +407,8 @@ var userFieldChecks = map[string]struct {
 	message string
 }{
 	"name": {
-		util.ValidateUsername,
-		"is not a valid username: at least 2 characters, starting with a letter, of letters, digits, '-', '.', '_' and at most one '@'",
+		types.ValidateUsername,
+		"is not a valid username: at least 2 characters, starting with a letter or a digit 0-9, of letters, digits, '-', '.', '_' and at most one '@'",
 	},
 	"displayName": {
 		func(string) error { return nil },

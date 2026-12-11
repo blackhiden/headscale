@@ -17,9 +17,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/blackhiden/headscale/hscontrol/scope"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/chi/v5"
-	"github.com/blackhiden/headscale/hscontrol/scope"
 	"github.com/stretchr/testify/require"
 )
 
@@ -736,6 +736,7 @@ var scopes002 = map[string]string{
 	"expireNode":          "devices:core",
 	"updateNodeClient":    "devices:core",
 	"setNodeTags":         "devices:core",
+	"setNodeApproval":     "devices:core",
 	"setNodeRoutes":       "devices:routes devices:core:read",
 	"listTags":            "devices:core:read",
 	"listAuthKeys":        "auth_keys:read",

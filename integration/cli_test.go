@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
-	"testing"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"
@@ -13,6 +12,7 @@ import (
 	"github.com/blackhiden/headscale/integration/tsic"
 	"github.com/stretchr/testify/require"
 	"tailscale.com/tailcfg"
+	"testing"
 )
 
 // This file holds the shared helpers used by the per-command CLI integration

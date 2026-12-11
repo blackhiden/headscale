@@ -13,7 +13,6 @@ import (
 	"github.com/blackhiden/headscale/hscontrol/db"
 	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
-	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 )
@@ -229,10 +228,10 @@ func mapError(msg string, err error) error {
 		errors.Is(err, types.ErrHostinfoTooLarge),
 		errors.Is(err, db.ErrUserStillHasNodes),
 		errors.Is(err, db.ErrCannotChangeOIDCUser),
-		errors.Is(err, util.ErrUsernameTooShort),
-		errors.Is(err, util.ErrUsernameMustStartLetter),
-		errors.Is(err, util.ErrUsernameTooManyAt),
-		errors.Is(err, util.ErrUsernameInvalidChar),
+		errors.Is(err, types.ErrUsernameTooShort),
+		errors.Is(err, types.ErrUsernameMustStartLetterOrDigit),
+		errors.Is(err, types.ErrUsernameTooManyAt),
+		errors.Is(err, types.ErrUsernameInvalidChar),
 		errors.Is(err, db.ErrPreAuthKeyNotTaggedOrOwned),
 		errors.Is(err, db.ErrSingleUseAuthKeyHasBeenUsed),
 		errors.Is(err, db.ErrWebhookInvalidEvents),

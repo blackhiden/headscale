@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/go-cmp/cmp"
 	"github.com/blackhiden/headscale/hscontrol/types"
+	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/require"
 )
 
@@ -911,7 +911,7 @@ func TestAbout(t *testing.T) {
 
 			return ""
 		}
-		p.About = func(_ error, target Object, word string, expiry time.Time) {
+		p.About = func(_ error, target Object, word string, expiry, _ time.Time) {
 			got = append(got, told{target, word, expiry})
 		}
 		p.Entities = []Entity{EntityOf(

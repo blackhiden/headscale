@@ -81,13 +81,13 @@ func (h *Headscale) scheduledTasks(ctx context.Context) {
 	var refreshes sync.WaitGroup
 	defer refreshes.Wait()
 
-	if h.cfg.DERP.AutoUpdate && h.cfg.DERP.UpdateFrequency != 0 {
+	if h.cfg.DERP.RefreshInterval != 0 {
 		// A refresh retries for minutes when a source is unreachable; the
 		// tasks below must not wait for it.
 		refreshes.Go(func() { h.refreshDERPMap(ctx) })
 	}
 
-	if h.cfg.AutoUpdate.CheckVersions {
+	if h.cfg.AutoUpdate.CheckClientVersions {
 		refreshes.Go(func() { h.refreshClientVersions(ctx) })
 	}
 
@@ -222,10 +222,10 @@ func (h *Headscale) refreshClientVersions(ctx context.Context) {
 	}
 }
 
-// refreshDERPMap reloads the DERP map every derp.update_frequency until
+// refreshDERPMap reloads the DERP map every derp.refresh_interval until
 // ctx ends.
 func (h *Headscale) refreshDERPMap(ctx context.Context) {
-	ticker := time.NewTicker(h.cfg.DERP.UpdateFrequency)
+	ticker := time.NewTicker(h.cfg.DERP.RefreshInterval)
 	defer ticker.Stop()
 
 	for {
@@ -293,7 +293,7 @@ func (h *Headscale) loadInitialDERPMap(ctx context.Context) error {
 // addEmbeddedRegion adds the embedded DERP server's region to derpMap when
 // the config asks for it.
 func (h *Headscale) addEmbeddedRegion(derpMap *tailcfg.DERPMap) error {
-	if !h.cfg.DERP.Server.Enabled || !h.cfg.DERP.Server.AutomaticallyAddEmbeddedDerpRegion {
+	if !h.cfg.DERP.Server.Enabled || !h.cfg.DERP.Server.AddRegionToMap {
 		return nil
 	}
 

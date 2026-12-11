@@ -2,7 +2,7 @@ package state
 
 import (
 	"slices"
-	
+
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util/zlog/zf"
 	"github.com/rs/zerolog/log"

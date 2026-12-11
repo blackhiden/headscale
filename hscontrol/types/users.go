@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/blackhiden/headscale/hscontrol/util/zlog/zf"
@@ -184,7 +185,50 @@ var (
 	ErrUserEmailInvalid         = errors.New("email is not an email address")
 	ErrUserProfilePicURLInvalid = errors.New("profile picture URL is not an absolute http or https URL")
 	ErrUserTextInvalid          = errors.New("text has a control or bidirectional formatting character")
+
+	ErrUsernameTooShort               = errors.New("username must be at least 2 characters long")
+	ErrUsernameMustStartLetterOrDigit = errors.New("username must start with a letter or a digit 0-9")
+	ErrUsernameTooManyAt              = errors.New("username cannot contain more than one '@'")
+	ErrUsernameInvalidChar            = errors.New("username contains invalid character")
 )
+
+// ValidateUsername checks the name of a user, counted in runes: at least 2
+// characters, starting with a letter or a digit 0-9, of letters, digits, '-',
+// '.', '_' and at most one '@'. Names left DNS long ago, so a digit may lead;
+// only ASCII ones, as no Tailscale rule allows others and narrowing later
+// would break stored names.
+func ValidateUsername(username string) error {
+	first, width := utf8.DecodeRuneInString(username)
+	if width == len(username) {
+		return ErrUsernameTooShort
+	}
+
+	if !unicode.IsLetter(first) && (first < '0' || first > '9') {
+		return ErrUsernameMustStartLetterOrDigit
+	}
+
+	atCount := 0
+
+	for _, char := range username {
+		switch {
+		case unicode.IsLetter(char),
+			unicode.IsDigit(char),
+			char == '-',
+			char == '.',
+			char == '_':
+			// Valid characters
+		case char == '@':
+			atCount++
+			if atCount > 1 {
+				return ErrUsernameTooManyAt
+			}
+		default:
+			return fmt.Errorf("%w: '%c'", ErrUsernameInvalidChar, char)
+		}
+	}
+
+	return nil
+}
 
 // ValidateUserText refuses a text of a user that could change how a terminal
 // or a page shows what follows it: a control character, and the
@@ -505,7 +549,7 @@ type OIDCUserInfo struct {
 // FromClaim overrides a [User] from OIDC claims.
 // All fields will be updated, except for the ID.
 func (u *User) FromClaim(claims *OIDCClaims, emailVerifiedRequired bool) {
-	err := util.ValidateUsername(claims.Username)
+	err := ValidateUsername(claims.Username)
 	if err == nil {
 		u.Name = claims.Username
 	} else {

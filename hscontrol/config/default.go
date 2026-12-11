@@ -15,6 +15,7 @@ func Default() types.Config {
 		Addr:                 "0.0.0.0:8080",
 		UnixSocket:           "/var/run/headscale/headscale.sock",
 		UnixSocketPermission: 0o770,
+		CheckUpdates:         true,
 		Noise:                types.NoiseConfig{PrivateKeyPath: "/var/lib/headscale/noise_private.key"},
 		Prefixes: types.PrefixesConfig{
 			V4:         new(netip.MustParsePrefix("100.64.0.0/10")),
@@ -22,7 +23,7 @@ func Default() types.Config {
 			Allocation: types.IPAllocationStrategySequential,
 		},
 		Policy:     types.PolicyConfig{Mode: types.PolicyModeFile},
-		AutoUpdate: types.AutoUpdateConfig{CheckVersions: true},
+		AutoUpdate: types.AutoUpdateConfig{CheckClientVersions: true},
 		Log:        types.LogConfig{Level: "info", Format: types.TextLogFormat},
 		Node: types.NodeConfig{
 			Ephemeral: types.EphemeralConfig{InactivityTimeout: 30 * time.Minute},
@@ -34,12 +35,11 @@ func Default() types.Config {
 		Credentials: types.CredentialsConfig{RevokedRetention: 168 * time.Hour},
 		DERP: types.DERPConfig{
 			Server: types.DERPServerConfig{
-				VerifyClients:                      true,
-				AutomaticallyAddEmbeddedDerpRegion: true,
+				VerifyClients:  true,
+				AddRegionToMap: true,
 			},
 			URLs:            []types.HTTPURL{"https://controlplane.tailscale.com/derpmap/default"},
-			AutoUpdate:      true,
-			UpdateFrequency: 3 * time.Hour,
+			RefreshInterval: 3 * time.Hour,
 		},
 		Database: types.DatabaseConfig{
 			Type: types.DatabaseSqliteShort,
@@ -67,15 +67,15 @@ func Default() types.Config {
 			},
 		},
 		TLS: types.TLSConfig{ACME: types.ACMEConfig{
-			ChallengeType: types.HTTP01ChallengeType,
-			HTTPListen:    ":http",
-			CacheDir:      "/var/lib/headscale/cache",
+			ChallengeType:  types.HTTP01ChallengeType,
+			HTTPListenAddr: ":http",
+			CacheDir:       "/var/lib/headscale/cache",
 		}},
 		OIDC: types.OIDCConfig{
-			OnlyStartIfOIDCIsAvailable: true,
-			Scope:                      []string{oidc.ScopeOpenID, "profile", "email"},
-			EmailVerifiedRequired:      true,
-			PKCE:                       types.PKCEConfig{Method: types.PKCEMethodS256},
+			RequireProviderAtStartup: true,
+			Scope:                    []string{oidc.ScopeOpenID, "profile", "email"},
+			RequireVerifiedEmail:     true,
+			PKCE:                     types.PKCEConfig{Method: types.PKCEMethodS256},
 		},
 		Taildrop: types.TaildropConfig{Enabled: true},
 		TailSQL:  types.TailSQLConfig{StateDir: "/var/lib/headscale/tailsql"},

@@ -219,10 +219,51 @@ func normaliseConfigMap(m map[string]any, path string, collide func(path, a, b s
 // applyLegacyAliases rewrites fork config keys that upstream moved. The new
 // key wins when both are present; the old value is dropped with a warning.
 func (s *configSource) applyLegacyAliases(m map[string]any) {
+	autoValue, hasAuto := takeConfigPath(m, []string{"derp", "server", "auto_update_enabled"})
+	frequencyValue, hasFrequency := takeConfigPath(m, []string{"derp", "server", "update_frequency"})
+
+	if hasAuto || hasFrequency {
+		newPath := []string{"derp", "refresh_interval"}
+		if hasConfigPath(m, newPath) {
+			if hasAuto {
+				s.warnings = append(s.warnings, "configuration key derp.server.auto_update_enabled is deprecated; derp.refresh_interval is already set, ignoring derp.server.auto_update_enabled")
+			}
+			if hasFrequency {
+				s.warnings = append(s.warnings, "configuration key derp.server.update_frequency is deprecated; derp.refresh_interval is already set, ignoring derp.server.update_frequency")
+			}
+		} else {
+			disabled := false
+			if hasAuto {
+				switch value := autoValue.(type) {
+				case bool:
+					disabled = !value
+				case string:
+					disabled = value == "false" || value == "0"
+				}
+			}
+
+			if disabled {
+				setConfigPath(m, newPath, 0)
+			} else if hasFrequency {
+				setConfigPath(m, newPath, frequencyValue)
+			}
+
+			if hasAuto {
+				s.warnings = append(s.warnings, "derp.server.auto_update_enabled is deprecated; use derp.refresh_interval")
+			}
+			if hasFrequency {
+				s.warnings = append(s.warnings, "derp.server.update_frequency is deprecated; use derp.refresh_interval")
+			}
+		}
+	}
+
 	for _, alias := range legacyAliases {
+		if alias.Old == "derp.server.auto_update_enabled" || alias.Old == "derp.server.update_frequency" {
+			continue
+		}
+
 		oldPath := strings.Split(alias.Old, ".")
 		newPath := strings.Split(alias.New, ".")
-
 		value, ok := takeConfigPath(m, oldPath)
 		if !ok {
 			continue

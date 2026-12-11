@@ -1,10 +1,6 @@
 package integration
 
 import (
-	"net/netip"
-	"slices"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"
@@ -14,7 +10,11 @@ import (
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"net/netip"
+	"slices"
 	"tailscale.com/tailcfg"
+	"testing"
+	"time"
 )
 
 func TestAuthKeyLogoutAndReloginSameUser(t *testing.T) {

@@ -2,13 +2,13 @@ package integration
 
 import (
 	"encoding/json"
-	"strings"
-	"testing"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v3"
+	"strings"
+	"testing"
 )
 
 // TestServerInfoCommands covers the standalone server/info commands that do not

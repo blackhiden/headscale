@@ -1,13 +1,6 @@
 package integration
 
 import (
-	"maps"
-	"net/netip"
-	"net/url"
-	"sort"
-	"strconv"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"
@@ -20,8 +13,15 @@ import (
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"maps"
+	"net/netip"
+	"net/url"
+	"sort"
+	"strconv"
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/tailcfg"
+	"testing"
+	"time"
 )
 
 // oidcClientFileRef is HEADSCALE_OIDC_CLIENT_SECRET for tests that write the

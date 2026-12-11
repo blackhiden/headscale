@@ -6,22 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
-	"io"
-	"log"
-	"net"
-	"net/http"
-	"net/http/cookiejar"
-	"net/netip"
-	"net/url"
-	"os"
-	"regexp"
-	"slices"
-	"strconv"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/hscontrol/capver"
 	"github.com/blackhiden/headscale/hscontrol/types"
@@ -40,10 +24,26 @@ import (
 	"github.com/stretchr/testify/require"
 	xmaps "golang.org/x/exp/maps"
 	"golang.org/x/sync/errgroup"
+	"html"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/netip"
+	"net/url"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
 	"tailscale.com/envknob"
 	"tailscale.com/util/mak"
 	"tailscale.com/util/multierr"
 	"tailscale.com/util/rands"
+	"testing"
+	"time"
 )
 
 const (
@@ -1733,9 +1733,9 @@ func (s *Scenario) runMockOIDC(accessTTL time.Duration, users []mockoidc.MockUse
 			"http://%s/oidc",
 			hostEndpoint,
 		)),
-		ClientID:                   "superclient",
-		ClientSecret:               "supersecret",
-		OnlyStartIfOIDCIsAvailable: true,
+		ClientID:                 "superclient",
+		ClientSecret:             "supersecret",
+		RequireProviderAtStartup: true,
 	}
 
 	log.Printf("headscale mock oidc is ready for tests at %s", hostEndpoint)

@@ -96,6 +96,8 @@ var ErrNodeAddressOutside = errors.New("node address is outside the Tailscale ra
 // Excluded columns:
 //   - AuthKeyID, AuthKey: prevents GORM from persisting stale
 //     PreAuthKey references after a key has been deleted (#2862).
+//   - Approved: only a device approval write sets it, for every node of
+//     the device at once.
 //   - User: GORM association, not a real column.
 //   - IsOnline: runtime-only field (gorm:"-").
 var nodeUpdateColumns = []string{
@@ -352,6 +354,10 @@ type State struct {
 	// before the node enters the NodeStore; see
 	// [State.SetNodeInsertedHookForTesting].
 	nodeInserted func()
+
+	// deviceApproval is node.device_approval, held apart from cfg so a test
+	// can change it under load; see [State.SetDeviceApprovalForTesting].
+	deviceApproval atomic.Bool
 
 	// authRequestClaimed, when set, runs in [State.HandleNodeFromAuthPath]
 	// right after it claimed the request; see
@@ -639,6 +645,8 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 		policyFileRetry: make(chan struct{}, 1),
 		policyUsers:     usersKey(users),
 	}
+
+	s.deviceApproval.Store(cfg.Node.DeviceApproval)
 	s.storePolicy = db.SetPolicyContext
 	s.policyDoc.Store(s.documentOf(pol, polUpdated))
 
@@ -691,7 +699,13 @@ func policyPeersFunc(pm policy.PolicyManager) PeersFunc {
 			log.Error().Err(err).Msg("refreshing policy nodes before peer map build")
 		}
 
-		return pm.BuildPeerMap(slice)
+		// A device that waits for approval has no peers and is no one's peer.
+		approved := slices.DeleteFunc(
+			slices.Clone(nodes),
+			func(n types.NodeView) bool { return !n.Approved() },
+		)
+
+		return pm.BuildPeerMap(views.SliceOf(approved))
 	}
 }
 
@@ -1142,7 +1156,7 @@ func forgetUser(n *types.Node, uid uint, gone set.Set[uint64]) {
 // TODO(0.33): remove with /api/v1, its only caller.
 func (s *State) RenameUser(userID types.UserID, newName string) (*types.User, change.Change, error) {
 	return s.UpdateUser(userID, func(user *types.User) error {
-		err := util.ValidateUsername(newName)
+		err := types.ValidateUsername(newName)
 		if err != nil {
 			return err
 		}
@@ -1332,7 +1346,7 @@ func (s *State) persistThenPublish(
 	id types.NodeID,
 	mutate func(*types.Node) error,
 	columns func(*types.Node) []string,
-	inTx func(*gorm.DB) error,
+	inTx func(*gorm.DB, *types.Node) error,
 ) (types.NodeView, types.NodeView, error) {
 	merge, err := s.commitLogin(id, mutate, columns, inTx)
 	if err != nil {
@@ -1361,7 +1375,7 @@ func (s *State) commitLogin(
 	id types.NodeID,
 	mutate func(*types.Node) error,
 	columns func(*types.Node) []string,
-	inTx func(*gorm.DB) error,
+	inTx func(*gorm.DB, *types.Node) error,
 ) (UpdateNodeFunc, error) {
 	s.persistMu.Lock()
 	defer s.persistMu.Unlock()
@@ -1391,7 +1405,7 @@ func (s *State) commitLogin(
 		}
 
 		if inTx != nil {
-			return inTx(tx)
+			return inTx(tx, candidate)
 		}
 
 		return nil
@@ -2646,6 +2660,10 @@ func (s *State) ExpireExpiredNodes(lastCheck time.Time) (time.Time, []change.Cha
 
 // SSHPolicy returns the SSH access policy for a node.
 func (s *State) SSHPolicy(node types.NodeView) (*tailcfg.SSHPolicy, error) {
+	if !node.Approved() {
+		return &tailcfg.SSHPolicy{}, nil
+	}
+
 	return s.polMan.SSHPolicy(s.cfg.ServerURL, node)
 }
 
@@ -2665,6 +2683,10 @@ func (s *State) Filter() ([]tailcfg.FilterRule, []matcher.Match) {
 
 // FilterForNode returns filter rules for a specific node, handling autogroup:self per-node.
 func (s *State) FilterForNode(node types.NodeView) ([]tailcfg.FilterRule, error) {
+	if !node.Approved() {
+		return []tailcfg.FilterRule{}, nil
+	}
+
 	return s.polMan.FilterForNode(node)
 }
 
@@ -2709,15 +2731,15 @@ func (s *State) SetPolicy(pol []byte) (bool, error) {
 // approve, and drops the auto-approved routes it no longer announces.
 func (s *State) AutoApproveRoutes(nv types.NodeView) (change.Change, error) {
 	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, nv, nv.ApprovedRoutes().AsSlice(), nv.AnnouncedRoutes())
-	withdrawn := slices.ContainsFunc(nv.AutoApprovedRoutes().AsSlice(), func(route netip.Prefix) bool {
-		return !slices.Contains(nv.AnnouncedRoutes(), route)
+	withdrawn := nv.AutoApprovedRoutes().ContainsFunc(func(route netip.Prefix) bool {
+		return !views.SliceContains(nv.AnnouncedRoutes(), route)
 	})
 
 	if changed || withdrawn {
 		log.Debug().
 			EmbedObject(nv).
-			Strs("routes.announced", util.PrefixesToString(nv.AnnouncedRoutes())).
-			Strs("routes.approved.old", util.PrefixesToString(nv.ApprovedRoutes().AsSlice())).
+			Strs("routes.announced", util.PrefixViewToString(nv.AnnouncedRoutes())).
+			Strs("routes.approved.old", util.PrefixViewToString(nv.ApprovedRoutes())).
 			Strs("routes.approved.new", util.PrefixesToString(approved)).
 			Msg("Single node auto-approval detected route changes")
 
@@ -2744,7 +2766,7 @@ func (s *State) AutoApproveRoutes(nv types.NodeView) (change.Change, error) {
 // approveAnnouncedRoutes approves the announced routes the policy lets n
 // approve, and records the ones it adds as auto-approved.
 func (s *State) approveAnnouncedRoutes(n *types.Node) bool {
-	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, n.View(), n.ApprovedRoutes, n.AnnouncedRoutes())
+	approved, changed := policy.ApproveRoutesWithPolicy(s.polMan, n.View(), n.ApprovedRoutes, views.SliceOf(n.AnnouncedRoutes()))
 	if !changed {
 		return false
 	}
@@ -2805,6 +2827,10 @@ func (s *State) RoutesForPeer(
 	viewer, peer types.NodeView,
 	matchers []matcher.Match,
 ) []netip.Prefix {
+	if !viewer.Approved() || !peer.Approved() {
+		return nil
+	}
+
 	viaResult := s.polMan.ViaRoutesForPeer(viewer, peer)
 	globalPrimaries := s.nodeStore.PrimaryRoutesForNode(peer.ID())
 	exitRoutes := peer.OfferedExitRoutes()
@@ -3765,6 +3791,8 @@ func preserveNetInfo(existingNode types.NodeView, nodeID types.NodeID, validHost
 
 // newNodeParams contains parameters for creating a new node.
 type newNodeParams struct {
+	// Approve approves the device whatever the setting says.
+	Approve        bool
 	User           types.User
 	MachineKey     key.MachinePublic
 	NodeKey        key.NodePublic
@@ -3786,6 +3814,8 @@ type newNodeParams struct {
 
 // authNodeUpdateParams contains parameters for updating an existing node during auth.
 type authNodeUpdateParams struct {
+	// Approve approves the device whatever the setting says.
+	Approve bool
 	// Node to update; must be valid and in [NodeStore].
 	ExistingNode types.NodeView
 	// Cached registration payload from the originating client request.
@@ -3877,6 +3907,8 @@ func (s *State) applyAuthNodeUpdate(params authNodeUpdateParams) (types.NodeView
 
 	// The database first, then the NodeStore: a login that fails leaves the
 	// node as it was, in memory as on disk.
+	var siblings []types.NodeID
+
 	before, updatedNodeView, err := s.persistThenPublish(params.ExistingNode.ID(), func(node *types.Node) error {
 		hostinfo := cmp.Or(node.Hostinfo.Clone(), &tailcfg.Hostinfo{})
 
@@ -3976,7 +4008,19 @@ func (s *State) applyAuthNodeUpdate(params authNodeUpdateParams) (types.NodeView
 		}
 
 		return cols
-	}, nil)
+	}, func(tx *gorm.DB, node *types.Node) error {
+		if !params.Approve {
+			return nil
+		}
+
+		var err error
+
+		siblings, err = s.admit(tx, node, true)
+
+		return err
+	})
+	s.publishAdmitted(siblings, err)
+
 	if err != nil {
 		return types.NodeView{}, types.NodeView{}, err
 	}
@@ -4139,11 +4183,19 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 	}
 
 	// New node - database first to get ID, then [NodeStore]
-	savedNode, err := hsdb.Write(s.db.DB, func(tx *gorm.DB) (*types.Node, error) {
+	siblings, err := hsdb.Write(s.db.DB, func(tx *gorm.DB) ([]types.NodeID, error) {
+		approve := params.Approve ||
+			(params.PreAuthKey != nil && params.PreAuthKey.Preapproved)
+
+		siblings, err := s.admit(tx, &nodeToRegister, approve)
+		if err != nil {
+			return nil, fmt.Errorf("deciding device approval: %w", err)
+		}
+
 		// Omit the AuthKey association: only auth_key_id is persisted here, the
 		// credential row is owned by the credential CRUD and must not be
 		// upserted from this node's (possibly stale) in-memory copy (#2862).
-		err := tx.Omit("AuthKey").Save(&nodeToRegister).Error
+		err = tx.Omit("AuthKey").Save(&nodeToRegister).Error
 		if err != nil {
 			return nil, fmt.Errorf("saving node: %w", err)
 		}
@@ -4159,7 +4211,7 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 			nodeToRegister.AuthKey = params.PreAuthKey.AsCredential()
 		}
 
-		return &nodeToRegister, nil
+		return siblings, nil
 	})
 	if err != nil {
 		// The row rolled back and the NodeStore never had the node.
@@ -4173,8 +4225,10 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 	}
 
 	// Add to [NodeStore] after database creates the ID
-	node := s.nodeStore.PutNode(*savedNode)
-	if node.Valid() && node.GivenName() != savedNode.GivenName {
+	node := s.nodeStore.PutNode(nodeToRegister)
+	s.publishApproval(siblings, true)
+
+	if node.Valid() && node.GivenName() != nodeToRegister.GivenName {
 		fresh, err := s.persistNode(node)
 		if err != nil {
 			// The node is already committed; callers still need to schedule cleanup.
@@ -4410,6 +4464,9 @@ func (s *State) registerAuthRequest(
 	registrationMethod string,
 	by **types.User,
 ) (types.NodeView, change.Change, error) {
+	// An administrator who registers a device by hand has reviewed it.
+	approve := registrationMethod == util.RegisterMethodCLI
+
 	delivered := false
 
 	defer func() {
@@ -4449,6 +4506,8 @@ func (s *State) registerAuthRequest(
 	// Serialise registration for this machine so concurrent auth callbacks
 	// resolve to a single node rather than racing the find-then-create section.
 	defer s.lockRegistration(machineKey)()
+
+	waited := s.deviceWaits(machineKey)
 
 	// The tags a node asks for are checked against the policy, and written,
 	// under the lock of every policy write.
@@ -4493,6 +4552,7 @@ func (s *State) registerAuthRequest(
 
 	// Common params for update operations
 	updateParams := authNodeUpdateParams{
+		Approve:        approve,
 		RegData:        regData,
 		Hostname:       hostname,
 		User:           user,
@@ -4542,7 +4602,7 @@ func (s *State) registerAuthRequest(
 
 		finalNode, err = s.createNewNodeFromAuth(
 			logger, user, regData, hostname, hostinfo,
-			expiry, registrationMethod, existingNodeOtherUser,
+			expiry, registrationMethod, approve, existingNodeOtherUser,
 		)
 		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
@@ -4552,7 +4612,7 @@ func (s *State) registerAuthRequest(
 	} else {
 		finalNode, err = s.createNewNodeFromAuth(
 			logger, user, regData, hostname, hostinfo,
-			expiry, registrationMethod, types.NodeView{},
+			expiry, registrationMethod, approve, types.NodeView{},
 		)
 		if err != nil && !finalNode.Valid() {
 			return types.NodeView{}, s.policyChangeSince(genBefore), err
@@ -4583,13 +4643,21 @@ func (s *State) registerAuthRequest(
 	// changed is set only for a same-user relogin; a tag->user conversion is
 	// excluded, as it changes the peer's User — a structural change peers must
 	// see in full, not a key-rotation patch.
-	nv, c, err := s.approveRoutesAfterRegistration(before, finalNode, reauthChange(finalNode, changed, policyChanged))
+	c := reauthChange(finalNode, changed, policyChanged)
+	if waited && !s.deviceWaits(machineKey) {
+		c = change.FullUpdate()
+	}
+
+	nv, c, err := s.approveRoutesAfterRegistration(before, finalNode, c)
 
 	return nv, c, errors.Join(committed, err)
 }
 
-func sortedPrefixes(p []netip.Prefix) []netip.Prefix {
-	return slices.SortedFunc(slices.Values(p), netip.Prefix.Compare)
+func sortedPrefixes(p views.Slice[netip.Prefix]) []netip.Prefix {
+	s := p.AsSlice()
+	slices.SortFunc(s, netip.Prefix.Compare)
+
+	return s
 }
 
 // createNewNodeFromAuth creates a new node during auth callback.
@@ -4603,6 +4671,7 @@ func (s *State) createNewNodeFromAuth(
 	validHostinfo *tailcfg.Hostinfo,
 	expiry *time.Time,
 	registrationMethod string,
+	approve bool,
 	existingNodeForNetinfo types.NodeView,
 ) (types.NodeView, error) {
 	logger.Debug().
@@ -4610,6 +4679,7 @@ func (s *State) createNewNodeFromAuth(
 		Msg("Registering new node from auth callback")
 
 	return s.createAndSaveNewNode(newNodeParams{
+		Approve:                approve,
 		User:                   *user,
 		MachineKey:             regData.MachineKey,
 		NodeKey:                regData.NodeKey,
@@ -4804,6 +4874,8 @@ func (s *State) HandleNodeFromPreAuthKey(
 	// Serialise registration for this machine so concurrent restarts resolve
 	// to a single node rather than racing the find-then-create section.
 	defer s.lockRegistration(machineKey)()
+
+	waited := s.deviceWaits(machineKey)
 
 	// The tags a node asks for are checked against the policy, and written,
 	// under the lock of every policy write.
@@ -5003,7 +5075,12 @@ func (s *State) HandleNodeFromPreAuthKey(
 
 	policyChanged := !usersChange.IsEmpty() || !nodesChange.IsEmpty()
 
-	return s.approveRoutesAfterRegistration(before, finalNode, reauthChange(finalNode, changed, policyChanged))
+	c := reauthChange(finalNode, changed, policyChanged)
+	if waited && !s.deviceWaits(machineKey) {
+		c = change.FullUpdate()
+	}
+
+	return s.approveRoutesAfterRegistration(before, finalNode, c)
 }
 
 // approveRoutesAfterRegistration runs route auto-approval after a
@@ -5093,6 +5170,8 @@ func (s *State) reregisterNodeWithPAK(
 
 	// The database first, then the NodeStore: a key the claim refuses must
 	// never reach a peer, nor the row through another persist.
+	var siblings []types.NodeID
+
 	before, updatedNodeView, err := s.persistThenPublish(existingNodeSameUser.ID(), func(node *types.Node) error {
 		written = node
 
@@ -5237,7 +5316,7 @@ func (s *State) reregisterNodeWithPAK(
 		}
 
 		return nodeUpdateColumns
-	}, func(tx *gorm.DB) error {
+	}, func(tx *gorm.DB, node *types.Node) error {
 		// Only mark the key used on the *first* registration. On
 		// re-registration the same key is already used and the
 		// atomic compare-and-set in [hsdb.ClaimPreAuthKey] would otherwise
@@ -5254,10 +5333,23 @@ func (s *State) reregisterNodeWithPAK(
 			if written.AuthKey != nil {
 				written.AuthKey.FirstUsed = pak.FirstUsed
 			}
+
+			// As on Tailscale SaaS, a new login with a pre-approved key
+			// approves the device again. A restart with the same node key
+			// is not a login and keeps the decision.
+			if pak.Preapproved {
+				var err error
+
+				siblings, err = s.admit(tx, node, true)
+
+				return err
+			}
 		}
 
 		return nil
 	})
+	s.publishAdmitted(siblings, err)
+
 	if authErr != nil || errors.Is(err, ErrNodeNotInNodeStore) {
 		return types.NodeView{}, types.NodeView{}, err
 	}
@@ -5782,8 +5874,8 @@ func (s *State) UpdateNodeFromMapRequest(id types.NodeID, req tailcfg.MapRequest
 		log.Debug().
 			Caller().
 			Uint64(zf.NodeID, id.Uint64()).
-			Strs(zf.RoutesAnnounced, util.PrefixesToString(updatedNode.AnnouncedRoutes())).
-			Strs(zf.ApprovedRoutes, util.PrefixesToString(updatedNode.ApprovedRoutes().AsSlice())).
+			Strs(zf.RoutesAnnounced, util.PrefixViewToString(updatedNode.AnnouncedRoutes())).
+			Strs(zf.ApprovedRoutes, util.PrefixViewToString(updatedNode.ApprovedRoutes())).
 			Strs(zf.AllApprovedRoutes, util.PrefixesToString(updatedNode.AllApprovedRoutes())).
 			Msg("primary route assignment shifted after MapRequest")
 

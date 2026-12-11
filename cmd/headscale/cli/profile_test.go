@@ -9,9 +9,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	cmp "github.com/google/go-cmp/cmp"
 	"github.com/blackhiden/headscale/cmdline/argtest"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	cmp "github.com/google/go-cmp/cmp"
 	"pgregory.net/rapid"
 )
 

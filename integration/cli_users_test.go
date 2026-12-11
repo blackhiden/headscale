@@ -2,9 +2,6 @@ package integration
 
 import (
 	"encoding/json"
-	"slices"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/integration/hsic"
 	"github.com/blackhiden/headscale/integration/integrationutil"
@@ -13,6 +10,9 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"slices"
+	"testing"
+	"time"
 )
 
 func TestUserCommand(t *testing.T) {

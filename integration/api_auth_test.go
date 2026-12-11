@@ -5,17 +5,17 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
-	"strings"
-	"testing"
-	"time"
-clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	"github.com/blackhiden/headscale/integration/hsic"
 	"github.com/blackhiden/headscale/integration/integrationutil"
 	"github.com/blackhiden/headscale/integration/tsic"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
 )
 
 // TestAPIAuthenticationBypass tests that the API authentication middleware

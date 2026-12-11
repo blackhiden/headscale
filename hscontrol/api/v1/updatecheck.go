@@ -39,7 +39,7 @@ func registerUpdateCheck(api huma.API, b Backend) {
 		Tags:        []string{"Update"},
 	}, func(ctx context.Context, input *updateCheckInput) (*updateCheckOutput, error) {
 		return &updateCheckOutput{
-			Body: updatecheck.BuildResponse(strings.EqualFold(input.Check, "true"), b.Cfg.DisableUpdateCheck),
+			Body: updatecheck.BuildResponse(strings.EqualFold(input.Check, "true"), !b.Cfg.CheckUpdates),
 		}, nil
 	})
 }

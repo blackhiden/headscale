@@ -1,5 +1,34 @@
 # Session
 
+## Current Task: Resolve upstream merge conflicts ✅ COMPLETE
+
+**Completed:** 2026-12-11
+
+### Objective
+
+Resolve the active `upstream/main` merge while preserving the fork module path
+and fork-specific features documented by `docs/MERGE-PRESERVATION.md`.
+
+### Changes
+
+- Removed all unresolved conflict markers and kept
+  `github.com/blackhiden/headscale` for module imports.
+- Preserved intentional upstream issue/documentation links.
+- Updated FP-017 legacy DERP compatibility for upstream's
+  `derp.refresh_interval` key and update-check behavior for `CheckUpdates`.
+- Removed merge-only unused imports.
+
+### Validation
+
+- Preservation audit — PASS.
+- `cd headplane && pnpm run check:fork` — PASS.
+- `go build ./cmd/headscale` — PASS.
+- `go test -gcflags='-e' -run '^$' ./...` — PASS.
+- `go test ./hscontrol/config -run '^TestConfigSource$/fork_legacy_key_aliases$' -count=1` — PASS.
+- `git diff --check` — PASS.
+
+---
+
 ## Current Task: Fix stale upstream module paths ✅ COMPLETE
 
 **Completed:** 2026-12-10

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/go-cmp/cmp"
 	"github.com/blackhiden/headscale/cmdline/table"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	"github.com/google/go-cmp/cmp"
 	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/require"
 )

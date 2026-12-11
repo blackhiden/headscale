@@ -6,6 +6,8 @@
 
 - Replace stale upstream module paths in tests and v0 client generation with the
   fork module path so package compilation and generated imports resolve locally.
+- Resolve upstream merge compatibility for the update-check setting and legacy
+  DERP configuration keys; remove merge-only unused imports.
 
 ### Configuration compatibility
 
@@ -714,6 +716,8 @@ The default node columns are `ID`, `NAME`, `OWNER`, `IP`, `VERSION`, `ONLINE`, `
 
 IP addresses are on one line. Times are relative. In a pipe the table has no colour and one line per row.
 
+`get`, messages and errors add the date and time in your time zone: `in 3d (2026-12-12 15:34 IST)`. Set `TZ=UTC` to see UTC. A date in a flag or a filter, such as `--expiry 2026-12-10`, is midnight in your time zone. `-o json` stays in UTC. [#3834](https://github.com/juanfont/headscale/pull/3834)
+
 ```
 # before
 ID | Hostname | Name | MachineKey | NodeKey | User | Tags | IP addresses | Ephemeral | Last seen | Expiration | Connected | Expired
@@ -1301,6 +1305,34 @@ the Tailscale admin console. `GET /api/v2/device/{id}/update-status` reports the
 update. The API answers as Tailscale does: a node that does not allow remote
 updates, is not connected, or refuses is "not found"; the CLI says which it is. See [the client docs](https://headscale.net/stable/about/clients/#update-clients). [#3632](https://github.com/juanfont/headscale/pull/3632)
 
+### Device approval
+
+With `node.device_approval: true`, a new device registers and then waits. It
+has no access to the tailnet until an administrator approves it. The option is
+off by default. Every device registered before the upgrade is approved.
+
+- `headscale nodes list --filter approved=false` lists the waiting devices.
+  `headscale nodes approve <node>` and `headscale nodes unapprove <node>` change
+  one. Approval applies to the device, so all its nodes change together.
+- A device that logs in through OIDC or with an ordinary auth key waits.
+  `headscale auth register` approves the device it registers. So does a key
+  made with `headscale auth keys create <owner> --preapproved`.
+- `tailscale up` on a waiting device prints a link to `<server_url>/admin`.
+  That page explains how to approve the device.
+- The v2 API works as Tailscale does. `POST /api/v2/device/{id}/authorized`
+  with `false` unapproves a device. `authorized` on a device shows its
+  approval. `GET /api/v2/tailnet/-/settings` shows `devicesApprovalOn`. Change
+  the setting in the configuration file: `PATCH` accepts only the current value.
+- **BREAKING** for Terraform: `preauthorized` on a v2 key is now saved as sent.
+  Before, it always read `true`. Keys made before the upgrade are not
+  pre-approved. Terraform replaces a `tailscale_tailnet_key` that has
+  `preauthorized = true`, with a new secret, on the next apply. Add
+  `lifecycle { ignore_changes = [preauthorized] }` to keep the old key. An
+  OAuth client secret used as an auth key needs `preauthorized=true` for its
+  nodes to join without approval.
+
+See [Device approval](https://headscale.net/stable/ref/registration/#device-approval). [#3814](https://github.com/juanfont/headscale/pull/3814)
+
 ### TailSQL on your own tailnet
 
 `tailsql.enabled` runs [TailSQL](https://github.com/tailscale/tailsql), a
@@ -1493,6 +1525,7 @@ maps each one to its replacement.
 - A `via` grant to `autogroup:internet` steers subnet routes to public prefixes too: sources get them only from routers with the `via` tag, as on Tailscale SaaS. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - An approved exit route covers the `dst` of a `via` grant: an exit node with the `via` tag gets the grant's rule, and for a public `dst` its sources get the exit routes, as on Tailscale SaaS. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - A node approved for a route over the address of a `via` router is no longer its peer for that alone. [#3757](https://github.com/juanfont/headscale/pull/3757)
+- Two `via` grants with different tags for one source and one prefix serve the prefix from one router, elected over the routers of both grants, as on Tailscale SaaS. The source got no route before. [#3827](https://github.com/juanfont/headscale/pull/3827)
 - `app` grants never offer exit routes. Exit nodes list the sources of an `app` grant to an internet address, as on Tailscale SaaS. [#3656](https://github.com/juanfont/headscale/pull/3656)
 - HA and `via` groups choose the healthy, online router with the oldest control session. Reconnecting routers become standby. Routers that keep their session can regain routes. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Startup adds suffixes to duplicate names. The lowest node ID keeps its name. These changes stay in memory. Check MagicDNS names. Registrations and renames avoid extra DNS record names. Collision names fit 63 bytes. [#3619](https://github.com/juanfont/headscale/pull/3619)
@@ -1501,7 +1534,7 @@ maps each one to its replacement.
 
 #### OIDC
 
-- Logins replace stored email. Missing, malformed, or unverified email clears it. `oidc.email_verified_required: false` permits unverified email. Review email-based policies. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Logins replace stored email. Missing, malformed, or unverified email clears it. `oidc.require_verified_email: false` permits unverified email. Review email-based policies. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Headscale rejects subjects changed by identifier cleanup. Avoid repeated or trailing slashes and surrounding whitespace. Use stable subjects. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - OIDC SSH checks are approved on the confirmation page. The provider callback no longer approves them. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - User names are checked by character, not byte. Newly accepted: an otherwise valid name whose first letter is one of the 31 Hebrew letters U+05D0-U+05F2, which were refused as initials before. An OIDC user whose `preferred_username` is such a name gets it as its stored name at the next login. The login name clients show changes from its provider identifier to that name only if it has no usable email, and otherwise stays the email. Newly refused: a one-character name outside ASCII (`李`) and a name that starts with a non-ASCII digit (`٠x`). Renaming to one returns 400 and a new OIDC user with one gets no stored name. A user that already has such a name keeps it. A policy reference by name can newly match a user, stop matching when the user takes a new valid name, or match nobody if a local user has the same name. References by email or provider identifier are unaffected. [#3752](https://github.com/juanfont/headscale/pull/3752)
@@ -1550,7 +1583,7 @@ maps each one to its replacement.
 - `database.sqlite.write_ahead_log: false` turns WAL off again. Since 0.27.0 it only skipped `wal_autocheckpoint`. SQLite now uses its rollback journal with `synchronous=FULL`, and a database left in WAL mode is converted when Headscale opens it. [#3689](https://github.com/juanfont/headscale/pull/3689)
 - `derp.server.region_id` is required and positive when `derp.server.enabled` is true. Unset, it was 0, a region clients never connect to. [#3691](https://github.com/juanfont/headscale/pull/3691)
 - `derp.server.ipv4` and `derp.server.ipv6` must be an address of their family, or empty. Another value used to make clients skip that family without resolving the hostname. The embedded DERP server is always published by the `server_url` hostname; leave both empty when clients should resolve it. [#3769](https://github.com/juanfont/headscale/issues/3769)
-- An empty value is rejected where Headscale cannot run with it: `unix_socket`, `log.level`, `log.format`, an item in a list, one half of `tls.cert_path` and `tls.key_path`, and ACME without `tls.acme.http_listen` or `tls.acme.cache_dir`. [#3687](https://github.com/juanfont/headscale/pull/3687) [#3691](https://github.com/juanfont/headscale/pull/3691)
+- An empty value is rejected where Headscale cannot run with it: `unix_socket`, `log.level`, `log.format`, an item in a list, one half of `tls.cert_path` and `tls.key_path`, and ACME without `tls.acme.http_listen_addr` or `tls.acme.cache_dir`. [#3687](https://github.com/juanfont/headscale/pull/3687) [#3691](https://github.com/juanfont/headscale/pull/3691)
 - `prefixes.v4` must lie inside `100.64.0.0/10` and outside `100.115.92.0/23`, which Tailscale reserves for ChromeOS VMs. `prefixes.v6` must lie inside `fd7a:115c:a1e0::/48`. Any other prefix is refused. headscale also refuses to start while a node holds an address outside these ranges. Other prefixes were unsupported, and the policy's `*` did not treat their addresses the same everywhere. A deployment with custom prefixes must give its nodes new addresses before upgrading. See [How can I migrate back to the recommended IP prefixes?](https://headscale.net/stable/about/faq/#how-can-i-migrate-back-to-the-recommended-ip-prefixes) [#3757](https://github.com/juanfont/headscale/pull/3757)
 
 #### Configuration files
@@ -1582,17 +1615,23 @@ maps each one to its replacement.
 
 The [removed keys](https://headscale.net/stable/ref/configuration-options/#removed-keys) reference has the full list, with older releases.
 
-| What                                                                                                                             | Why                                                                  | Now                                 | PR                                                                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `tls_cert_path`, `tls_key_path`                                                                                                  | Moved under `tls`                                                    | `tls.cert_path`, `tls.key_path`     | [#3554](https://github.com/juanfont/headscale/pull/3554) [#3674](https://github.com/juanfont/headscale/pull/3674) |
-| `tls_letsencrypt_*`                                                                                                              | Moved under `tls.acme`                                               | `tls.acme.*`                        | [#3554](https://github.com/juanfont/headscale/pull/3554) [#3674](https://github.com/juanfont/headscale/pull/3674) |
-| `acme_url`, `acme_email`                                                                                                         | Moved under `tls.acme`                                               | `tls.acme.url`, `tls.acme.email`    | [#3554](https://github.com/juanfont/headscale/pull/3554) [#3674](https://github.com/juanfont/headscale/pull/3674) |
-| `oidc.client_secret_path`                                                                                                        | Replaced by `file:` secrets                                          | `oidc.client_secret: "file:<path>"` | [#3674](https://github.com/juanfont/headscale/pull/3674)                                                          |
-| `grpc_listen_addr`, `grpc_allow_insecure`                                                                                        | gRPC is removed                                                      | Remove                              | [#3674](https://github.com/juanfont/headscale/pull/3674)                                                          |
-| `derp.server.stun.enabled`                                                                                                       | Never read. STUN is always served.                                   | Remove                              | [#3677](https://github.com/juanfont/headscale/pull/3677)                                                          |
-| `tuning.notifier_send_timeout`                                                                                                   | Had no effect                                                        | Remove                              | [#3677](https://github.com/juanfont/headscale/pull/3677)                                                          |
-| `changes_check_interval`, `node_update_check_interval`, `metrics_enabled`, `oidc.namespace`, `oidc.user`, `tls_client_auth_mode` | Not read by 0.29 either. They were ignored until now.                | Remove                              | [#3674](https://github.com/juanfont/headscale/pull/3674)                                                          |
-| `database.gorm.prepare_stmt`                                                                                                     | The prepared statement cache is always off: it could block on SQLite | Remove                              | [#3674](https://github.com/juanfont/headscale/pull/3674)                                                          |
+| What                                                                                                                             | Why                                                                  | Now                                      | PR                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `tls_cert_path`, `tls_key_path`                                                                                                  | Moved under `tls`                                                    | `tls.cert_path`, `tls.key_path`          | [#3554](https://github.com/juanfont/headscale/pull/3554) [#3674](https://github.com/juanfont/headscale/pull/3674) |
+| `tls_letsencrypt_*`                                                                                                              | Moved under `tls.acme`                                               | `tls.acme.*`                             | [#3554](https://github.com/juanfont/headscale/pull/3554) [#3674](https://github.com/juanfont/headscale/pull/3674) |
+| `acme_url`, `acme_email`                                                                                                         | Moved under `tls.acme`                                               | `tls.acme.url`, `tls.acme.email`         | [#3554](https://github.com/juanfont/headscale/pull/3554) [#3674](https://github.com/juanfont/headscale/pull/3674) |
+| `oidc.client_secret_path`                                                                                                        | Replaced by `file:` secrets                                          | `oidc.client_secret: "file:<path>"`      | [#3674](https://github.com/juanfont/headscale/pull/3674)                                                          |
+| `grpc_listen_addr`, `grpc_allow_insecure`                                                                                        | gRPC is removed                                                      | Remove                                   | [#3674](https://github.com/juanfont/headscale/pull/3674)                                                          |
+| `derp.server.stun.enabled`                                                                                                       | Never read. STUN is always served.                                   | Remove                                   | [#3677](https://github.com/juanfont/headscale/pull/3677)                                                          |
+| `tuning.notifier_send_timeout`                                                                                                   | Had no effect                                                        | Remove                                   | [#3677](https://github.com/juanfont/headscale/pull/3677)                                                          |
+| `changes_check_interval`, `node_update_check_interval`, `metrics_enabled`, `oidc.namespace`, `oidc.user`, `tls_client_auth_mode` | Not read by 0.29 either. They were ignored until now.                | Remove                                   | [#3674](https://github.com/juanfont/headscale/pull/3674)                                                          |
+| `database.gorm.prepare_stmt`                                                                                                     | The prepared statement cache is always off: it could block on SQLite | Remove                                   | [#3674](https://github.com/juanfont/headscale/pull/3674)                                                          |
+| `disable_check_updates`                                                                                                          | Named for what it does, not for what it stops                        | `check_updates`, with the opposite value | [#3816](https://github.com/juanfont/headscale/pull/3816)                                                          |
+| `derp.server.automatically_add_embedded_derp_region`                                                                             | Shorter                                                              | `derp.server.add_region_to_map`          | [#3816](https://github.com/juanfont/headscale/pull/3816)                                                          |
+| `oidc.allowed_users`                                                                                                             | It lists email addresses                                             | `oidc.allowed_emails`                    | [#3816](https://github.com/juanfont/headscale/pull/3816)                                                          |
+| `oidc.email_verified_required`                                                                                                   | Reads as what it does                                                | `oidc.require_verified_email`            | [#3816](https://github.com/juanfont/headscale/pull/3816)                                                          |
+| `oidc.only_start_if_oidc_is_available`                                                                                           | Shorter                                                              | `oidc.require_provider_at_startup`       | [#3816](https://github.com/juanfont/headscale/pull/3816)                                                          |
+| `derp.auto_update_enabled`, `derp.update_frequency`                                                                              | One key; `0` turns the refresh off                                   | `derp.refresh_interval`                  | [#3816](https://github.com/juanfont/headscale/pull/3816)                                                          |
 
 #### New and changed configuration defaults
 
@@ -1601,7 +1640,7 @@ The [removed keys](https://headscale.net/stable/ref/configuration-options/#remov
 | `listen_addr`                       | None, a random port    | `0.0.0.0:8080`                            | Listens on every IPv4 and IPv6 address. A firewall that covers only IPv4 leaves the port open on IPv6.                                                     |
 | `prefixes.v4`, `prefixes.v6`        | None, one was required | `100.64.0.0/10`, `fd7a:115c:a1e0::/48`    | A configuration with one family now gives new nodes both. `POST /api/v1/node/backfillips` adds the other to existing nodes; the CLI has no command for it. |
 | `derp.urls`                         | None                   | Tailscale's DERP map                      | Clients can use Tailscale's relays.                                                                                                                        |
-| `derp.auto_update_enabled`          | `false`                | `true`                                    | The DERP map is refreshed every `derp.update_frequency`.                                                                                                   |
+| `derp.refresh_interval`             | Off                    | `3h`                                      | The DERP map is refreshed every 3 hours. `0` turns it off.                                                                                                 |
 | `dns.base_domain`                   | `""`                   | `tailnet.internal`                        | MagicDNS stays on by default, now under this name. With `dns.magic_dns: false`, node names become FQDNs under it.                                          |
 | `node.ephemeral.inactivity_timeout` | `120s`                 | `30m`                                     | The value of every shipped example since 0.23.                                                                                                             |
 | `tls.acme.cache_dir`                | `/var/www/.cache`      | `/var/lib/headscale/cache`                | The ACME account and certificates are stored here.                                                                                                         |
@@ -1639,7 +1678,7 @@ These options now take Headscale's defaults: [#3683](https://github.com/juanfont
 | Option                           | Before           | Now                |
 | -------------------------------- | ---------------- | ------------------ |
 | `settings.listen_addr`           | `127.0.0.1:8080` | `0.0.0.0:8080`     |
-| `settings.derp.update_frequency` | `24h`            | `3h`               |
+| `settings.derp.refresh_interval` | `24h`            | `3h`               |
 | `settings.dns.base_domain`       | `""`             | `tailnet.internal` |
 
 <details>
@@ -1655,10 +1694,9 @@ Every option below is under `services.headscale`.
 | `serverUrl`                                                                    | `settings.server_url`                                                                                                                                                                                                                                                     |
 | `logLevel`                                                                     | `settings.log.level`                                                                                                                                                                                                                                                      |
 | `ephemeralNodeInactivityTimeout`, `settings.ephemeral_node_inactivity_timeout` | `settings.node.ephemeral.inactivity_timeout`                                                                                                                                                                                                                              |
-| `derp.autoUpdate`, `derp.auto_update_enable`                                   | `settings.derp.auto_update_enabled`                                                                                                                                                                                                                                       |
+| `derp.autoUpdate`, `derp.auto_update_enable`, `derp.updateFrequency`           | `settings.derp.refresh_interval`; `0` turns the refresh off                                                                                                                                                                                                               |
 | `derp.paths`                                                                   | `settings.derp.paths`                                                                                                                                                                                                                                                     |
 | `derp.urls`                                                                    | `settings.derp.urls`                                                                                                                                                                                                                                                      |
-| `derp.updateFrequency`                                                         | `settings.derp.update_frequency`                                                                                                                                                                                                                                          |
 | `openIdConnect.clientId`                                                       | `settings.oidc.client_id`                                                                                                                                                                                                                                                 |
 | `openIdConnect.issuer`                                                         | `settings.oidc.issuer`                                                                                                                                                                                                                                                    |
 | `openIdConnect.clientSecretFile`                                               | `settings.oidc.client_secret = "file:\${CREDENTIALS_DIRECTORY}/<name>"` with `LoadCredential`, as in `nix/README.md`                                                                                                                                                      |
@@ -1667,7 +1705,7 @@ Every option below is under `services.headscale`.
 | `tls.keyFile`                                                                  | `settings.tls.key_path`                                                                                                                                                                                                                                                   |
 | `tls.letsencrypt.challengeType`                                                | `settings.tls.acme.challenge_type`                                                                                                                                                                                                                                        |
 | `tls.letsencrypt.hostname`                                                     | `settings.tls.acme.hostname`                                                                                                                                                                                                                                              |
-| `tls.letsencrypt.httpListen`                                                   | `settings.tls.acme.http_listen`                                                                                                                                                                                                                                           |
+| `tls.letsencrypt.httpListen`                                                   | `settings.tls.acme.http_listen_addr`                                                                                                                                                                                                                                      |
 | `settings.tls_*`                                                               | `settings.tls.*`                                                                                                                                                                                                                                                          |
 | `settings.dns.split`                                                           | `settings.dns.nameservers.split`                                                                                                                                                                                                                                          |
 | `user`, `group`                                                                | Nothing: both are read-only, and Headscale runs as `headscale:headscale`. Give `headscale` access to files elsewhere with `users.users.headscale.extraGroups` or the file's group. If a separate `headscale` account already existed, switch once with `NIXOS_NO_CHECK=1` |
@@ -1681,6 +1719,7 @@ Every option below is under `services.headscale`.
 
 ### Changes
 
+- A user name may start with a digit 0-9. Other rules stay. An OIDC user whose `preferred_username` starts with one gets it as its stored name at the next login, and a policy reference by that name can newly match it. [#3839](https://github.com/juanfont/headscale/pull/3839)
 - `/ready` answers 503 while headscale starts or stops, for a readiness probe or load balancer. `/health` stays a liveness check. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A stop with `tailsql.enabled` exits 0 instead of 1. A failed start closes the database and removes the unix socket it bound. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A pre-auth key is accepted with whitespace around it. The Android app sends a pasted key untrimmed and shows no error when it is refused. [#3726](https://github.com/juanfont/headscale/pull/3726)
@@ -1775,6 +1814,7 @@ Every option below is under `services.headscale`.
 - A late or repeated follow-up of a login gets the verdict the login already reached, instead of starting over. A follow-up whose node is gone starts the login over. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - The IP allocators never hand out an address in `fd7a:115c:a1e0:b1a::/64`. The Tailscale client reads that range as IPv4 routes mapped into IPv6 (4via6). The random strategy could draw one, and a node with that address did not work. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - Peers drop a node's old disco key when the node reports none. The cleared key went out as a patch, which the wire leaves out, so peers kept the old key. [#3757](https://github.com/juanfont/headscale/pull/3757)
+- `GET /api/v1/node` and the v2 user list read all items from one state. A route failover during the request could list a prefix under two routers, or under none. [#3829](https://github.com/juanfont/headscale/pull/3829)
 
 - The configuration search path now also includes `$XDG_CONFIG_HOME/headscale` and `$XDG_CONFIG_DIRS`, and the files `config.json` and `config.hujson`. [#3674](https://github.com/juanfont/headscale/pull/3674)
 - `HEADSCALE_DEBUG_DUMP_CONFIG` prints the configuration as YAML, with secrets redacted. [#3677](https://github.com/juanfont/headscale/pull/3677)

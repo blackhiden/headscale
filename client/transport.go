@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cenkalti/backoff/v5"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
+	"github.com/cenkalti/backoff/v5"
 	"golang.org/x/mod/semver"
 )
 

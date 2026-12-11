@@ -2,10 +2,6 @@ package integration
 
 import (
 	"fmt"
-	"net/netip"
-	"strings"
-	"testing"
-	"time"
 	clientv0 "github.com/blackhiden/headscale/gen/client/headscale/v0"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/types"
@@ -17,7 +13,11 @@ import (
 	"github.com/ory/dockertest/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"net/netip"
+	"strings"
 	"tailscale.com/tailcfg"
+	"testing"
+	"time"
 )
 
 var veryLargeDestination = []policyv2.AliasWithPorts{
