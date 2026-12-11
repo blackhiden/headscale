@@ -1,4 +1,0 @@
-%YAML 1.1
----
-check_updates: false
-unix_socket: /run/headscale/headscale.sock
