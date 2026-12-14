@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/danielgtaylor/huma/v2"
@@ -420,6 +421,11 @@ func registerNodeWriteOps(api huma.API, b Backend) {
 
 		changes, err := b.State.DeleteNode(node)
 		b.Change(changes...)
+
+		// Another delete removed it after the lookup.
+		if errors.Is(err, state.ErrNodeNotInNodeStore) {
+			return nil, huma.Error404NotFound("node not found")
+		}
 
 		if err != nil {
 			return nil, huma.Error500InternalServerError("deleting node", err)

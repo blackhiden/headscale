@@ -67,3 +67,6 @@ package.json
 hscontrol/config/testdata/compat/**
 hscontrol/config/testdata/bad/**
 session.md
+
+# Local Rewind exports contain guest memory and inputs.
+/rewind-failures/
