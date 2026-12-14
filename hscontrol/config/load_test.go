@@ -4446,7 +4446,7 @@ tailsql:
 		},
 		{
 			// Clients read a non-address as "skip this family, no DNS".
-			// https://github.com/juanfont/headscale/issues/3769
+			// https://github.com/blackhiden/headscale/issues/3769
 			name: "embedded derp published by a hostname in ipv4",
 			file: valid + derpServer + "    ipv4: derp.example.com\n",
 			want: []string{"derp.server.ipv4 is not an IPv4 address"},

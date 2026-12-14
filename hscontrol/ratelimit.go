@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/httprate"
-	"github.com/juanfont/headscale/hscontrol/types"
+	"github.com/blackhiden/headscale/hscontrol/types"
 )
 
 // apiRateLimit returns a middleware per API that counts every API's requests

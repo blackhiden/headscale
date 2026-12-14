@@ -27,7 +27,7 @@ printf '.TH HEADSCALE 1\n.SH NAME\nheadscale\n' > docs/ref/headscale.1
 git init -q
 git config user.name 'Release check test'
 git config user.email 'release-check@example.invalid'
-git remote add origin https://github.com/juanfont/headscale.git
+git remote add origin https://github.com/blackhiden/headscale.git
 git add .
 git commit -qm 'Create release fixture'
 git tag v0.0.1
