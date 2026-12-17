@@ -387,6 +387,17 @@ func (a *AuthProviderOIDC) OIDCCallbackHandler(
 
 	user, userChange, err := a.createOrUpdateUserFromClaim(&claims)
 	if err != nil {
+		if errors.Is(err, types.ErrUserDisabled) {
+			httpUserError(writer, newHTTPUserError(
+				http.StatusForbidden,
+				"user is disabled",
+				"Your user is disabled. Contact your administrator.",
+				err,
+			))
+
+			return
+		}
+
 		httpUserError(writer, NewHTTPError(
 			http.StatusInternalServerError,
 			"could not create or update user",
@@ -669,6 +680,8 @@ func (a *AuthProviderOIDC) createOrUpdateUserFromClaim(
 	if user == nil {
 		newUser = true
 		user = &types.User{}
+	} else if user.Disabled {
+		return nil, change.Change{}, types.ErrUserDisabled
 	}
 
 	user.FromClaim(claims, a.cfg.RequireVerifiedEmail)
@@ -680,7 +693,15 @@ func (a *AuthProviderOIDC) createOrUpdateUserFromClaim(
 		}
 	} else {
 		_, c, err = a.h.state.UpdateUser(types.UserID(user.ID), func(u *types.User) error {
+			// The disable flag is an admin's, not the provider's: a login
+			// arriving as an admin disables the user must not clear it.
+			if u.Disabled {
+				return types.ErrUserDisabled
+			}
+
 			*u = *user
+			u.Disabled = false
+
 			return nil
 		})
 		if err != nil {
@@ -1179,6 +1200,15 @@ func (a *AuthProviderOIDC) handleRegistration(
 		// As on Tailscale SaaS, the reason is the message: without it the
 		// person who just authenticated sees a generic 500 page for what is
 		// their request being refused, not the server failing.
+		if errors.Is(err, types.ErrUserDisabled) {
+			return types.NodeView{}, newHTTPUserError(
+				http.StatusForbidden,
+				err.Error(),
+				"Your user is disabled. Contact your administrator.",
+				err,
+			)
+		}
+
 		if errors.Is(err, state.ErrRequestedTagsInvalidOrNotPermitted) {
 			return types.NodeView{}, newHTTPUserError(http.StatusBadRequest, err.Error(), err.Error(), err)
 		}

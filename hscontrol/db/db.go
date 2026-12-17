@@ -1040,6 +1040,11 @@ WHERE tags IS NOT NULL AND tags != '[]' AND tags != '' AND tags != 'null'
 			Migrate:  addDeviceApproval,
 			Rollback: func(db *gorm.DB) error { return nil },
 		},
+		{
+			ID:       "202612170600-user-disabled",
+			Migrate:  addUserDisabled,
+			Rollback: func(db *gorm.DB) error { return nil },
+		},
 	}
 }
 
@@ -1058,6 +1063,27 @@ func addCredentialFirstUsed(tx *gorm.DB) error {
 		err := tx.Exec(`ALTER TABLE credentials ADD COLUMN first_used ` + colType).Error
 		if err != nil {
 			return fmt.Errorf("adding first_used to credentials: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// addUserDisabled adds users.disabled.
+func addUserDisabled(tx *gorm.DB) error {
+	return tx.Transaction(func(tx *gorm.DB) error {
+		if tx.Migrator().HasColumn(&types.User{}, "disabled") {
+			return nil
+		}
+
+		colType := "numeric"
+		if tx.Name() != sqlite.DriverName {
+			colType = "boolean"
+		}
+
+		err := tx.Exec(`ALTER TABLE users ADD COLUMN disabled ` + colType + ` NOT NULL DEFAULT false`).Error
+		if err != nil {
+			return fmt.Errorf("adding disabled to users: %w", err)
 		}
 
 		return nil

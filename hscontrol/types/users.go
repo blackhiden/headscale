@@ -102,6 +102,10 @@ type User struct {
 
 	// TODO(kradalby): See if we can fill in Gravatar here.
 	ProfilePicURL string
+
+	// Disabled users cannot authenticate, register nodes or use their
+	// existing machines; disabling one expires the nodes it owns.
+	Disabled bool `gorm:"not null;default:false"`
 }
 
 func (u *User) StringID() string {
@@ -185,6 +189,8 @@ var (
 	ErrUserEmailInvalid         = errors.New("email is not an email address")
 	ErrUserProfilePicURLInvalid = errors.New("profile picture URL is not an absolute http or https URL")
 	ErrUserTextInvalid          = errors.New("text has a control or bidirectional formatting character")
+
+	ErrUserDisabled = errors.New("user is disabled")
 
 	ErrUsernameTooShort               = errors.New("username must be at least 2 characters long")
 	ErrUsernameMustStartLetterOrDigit = errors.New("username must start with a letter or a digit 0-9")

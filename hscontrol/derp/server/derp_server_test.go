@@ -71,7 +71,7 @@ func TestGenerateRegionInsecureTLS(t *testing.T) {
 // always published by the server_url hostname, and that an empty
 // derp.server.ipv4/ipv6 leaves the address empty: tailcfg.DERPNode reads
 // empty as "resolve HostName", so clients reach a DERP behind a DNS name.
-// https://github.com/juanfont/headscale/issues/3769
+// https://github.com/blackhiden/headscale/issues/3769
 func TestGenerateRegionPublishesServerURLHost(t *testing.T) {
 	tests := []struct {
 		name     string

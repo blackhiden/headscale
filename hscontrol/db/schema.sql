@@ -13,6 +13,7 @@ CREATE TABLE users(
   provider text,
   profile_pic_url text,
   oidc_groups text,
+  disabled numeric NOT NULL DEFAULT false,
 
   created_at datetime,
   updated_at datetime,

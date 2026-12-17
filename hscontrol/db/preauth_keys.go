@@ -121,6 +121,10 @@ func CreatePreAuthKeyFrom(tx *gorm.DB, k NewPreAuthKey) (*types.PreAuthKey, *typ
 			return nil, nil, err
 		}
 
+		if user.Disabled {
+			return nil, nil, types.ErrUserDisabled
+		}
+
 		userID = &user.ID
 	}
 

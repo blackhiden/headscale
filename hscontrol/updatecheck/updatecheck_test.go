@@ -599,7 +599,7 @@ func TestFetchRemoteShortCommit_Success(t *testing.T) {
 	t.Setenv(remoteRepoEnv, "")
 
 	withTestAPI(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/repos/arsydoni4326-alt/headscale/commits/main" {
+		if r.URL.Path != "/repos/blackhiden/headscale/commits/main" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 
@@ -642,7 +642,7 @@ func TestFetchRemoteLatestRelease_Success(t *testing.T) {
 	t.Setenv(remoteRepoEnv, "")
 
 	withTestAPI(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/repos/arsydoni4326-alt/headscale/releases/latest" {
+		if r.URL.Path != "/repos/blackhiden/headscale/releases/latest" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 

@@ -3,6 +3,8 @@ package apiv0
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/danielgtaylor/huma/v2/humatest"
@@ -973,3 +976,18 @@ func TestHealthPolicyStoredInvalid(t *testing.T) {
 }
 
 var _ = time.Now
+
+// A policy check that waited out the one running is unhealthy, not invalid.
+func TestPolicyInvalidCheckBusy(t *testing.T) {
+	err := policyInvalid(fmt.Errorf("checking: %w", state.ErrPolicyCheckBusy), "")
+
+	p, ok := errors.AsType[*Problem](err)
+	require.True(t, ok)
+	require.Equal(t, CodeUnhealthy, p.Code)
+	//nolint:forcetypeassert
+	require.Equal(
+		t,
+		ReasonPolicyCheckBusy,
+		p.Details["reasons"].([]HealthMessage)[0].Code,
+	)
+}

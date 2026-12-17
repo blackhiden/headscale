@@ -274,7 +274,7 @@ configuration and attributes. At least the following node attributes are current
   "nodeAttrs": [
     {
       // Enable MagicDNS AAAA records for all nodes
-      "target": ["*"]
+      "target": ["*"],
       "attr": ["magicdns-aaaa"]
     }
   ]

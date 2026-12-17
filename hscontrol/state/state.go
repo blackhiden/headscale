@@ -285,6 +285,8 @@ type State struct {
 	// preparePolicyHook, when set by a test, runs as every policy is
 	// prepared, before it is read.
 	preparePolicyHook func()
+	// policyCheck is the one slot of [State.prepare].
+	policyCheck chan struct{}
 
 	// authCache holds Web, OIDC and SSH authentication requests. A decided
 	// request stays until it expires or a new request needs its slot, so a
@@ -643,6 +645,7 @@ func NewState(ctx context.Context, cfg *types.Config) (_ *State, err error) {
 		registerLocks: xsync.NewMap[key.MachinePublic, *registerLock](),
 
 		policyFileRetry: make(chan struct{}, 1),
+		policyCheck:     make(chan struct{}, 1),
 		policyUsers:     usersKey(users),
 	}
 
@@ -1150,6 +1153,45 @@ func forgetUser(n *types.Node, uid uint, gone set.Set[uint64]) {
 	n.AuthKey = &key
 }
 
+// SetUserDisabled disables or enables a user. Disabling a user blocks its
+// sign-in and registration and expires every node the user owns; enabling it
+// lets it sign in and register again. Disabling and enabling are idempotent.
+func (s *State) SetUserDisabled(userID types.UserID, disabled bool) (*types.User, []change.Change, error) {
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+
+	user, userChange, err := s.UpdateUser(userID, func(u *types.User) error {
+		u.Disabled = disabled
+
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	changes := []change.Change{userChange}
+	if !disabled {
+		return user, changes, nil
+	}
+
+	now := time.Now()
+
+	for _, node := range s.ListNodesByUser(userID).All() {
+		_, nodeChange, expireErr := s.ExpireNodeAt(node.ID(), now)
+		if expireErr != nil {
+			if errors.Is(expireErr, ErrNodeNotFound) || errors.Is(expireErr, ErrNodeNotInNodeStore) {
+				continue
+			}
+
+			return user, changes, expireErr
+		}
+
+		changes = append(changes, nodeChange)
+	}
+
+	return user, changes, nil
+}
+
 // RenameUser changes a user's name. The new name must be unique and a valid
 // username. OIDC users are refused: their name comes from the identity provider.
 //
@@ -1525,8 +1567,9 @@ func (s *State) SaveNode(node types.NodeView) (types.NodeView, change.Change, er
 // the node-removal notification, even if a later policy refresh fails. Callers
 // must publish the changes before handling the error so live sessions are
 // still torn down after a committed deletion. Concurrent deletes of one node
-// act once: a call that finds the row already gone returns no changes, and
-// only the call that removed the row frees the addresses.
+// act once: a call that finds the row already gone returns no changes and
+// [ErrNodeNotInNodeStore], and only the call that removed the row frees the
+// addresses.
 func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 	s.ownersMu.RLock()
 	defer s.ownersMu.RUnlock()
@@ -1541,7 +1584,7 @@ func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 	}()
 	if err != nil {
 		if errors.Is(err, hsdb.ErrNodeNotFound) {
-			return nil, nil
+			return nil, fmt.Errorf("%w: %d", ErrNodeNotInNodeStore, node.ID())
 		}
 
 		return nil, err
@@ -2923,21 +2966,30 @@ func (s *State) IsNodeHealthy(id types.NodeID) bool {
 // SetApprovedRoutes / Disconnect that removed candidacy. Single-node
 // convenience wrapper around [State.BatchSetNodeHealth].
 func (s *State) SetNodeHealth(id types.NodeID, healthy bool) bool {
-	return s.BatchSetNodeHealth(map[types.NodeID]bool{id: healthy})
+	return s.BatchSetNodeHealth(map[types.NodeID]HealthVerdict{id: {Healthy: healthy}})
+}
+
+// HealthVerdict is what a probe found of one node.
+type HealthVerdict struct {
+	Healthy bool
+	// Session is the SessionEpoch the probe judged; zero judges any. A
+	// verdict on a session that ended says nothing of the one after it.
+	Session uint64
 }
 
 // BatchSetNodeHealth applies a set of health updates atomically: the
 // election runs once after every flag has been flipped, so observers
 // never see an intermediate snapshot. Returns true when the
 // global primary routes or a via target's health changed, so callers
-// can gate a single PolicyChange dispatch. Map value true = healthy;
-// false = unhealthy (gated as in [State.SetNodeHealth]).
+// can gate a single PolicyChange dispatch. Unhealthy verdicts are gated
+// as in [State.SetNodeHealth], and any verdict is dropped when its node
+// has started another session.
 //
 // Per-call publication would let a writer applying two flips
 // back-to-back elect a node that the next snapshot demotes,
 // momentarily pointing peers at the wrong primary; the batched form
 // closes that window.
-func (s *State) BatchSetNodeHealth(updates map[types.NodeID]bool) bool {
+func (s *State) BatchSetNodeHealth(updates map[types.NodeID]HealthVerdict) bool {
 	if len(updates) == 0 {
 		return false
 	}
@@ -2949,14 +3001,14 @@ func (s *State) BatchSetNodeHealth(updates map[types.NodeID]bool) bool {
 	// for the candidacy and race checks under the writer.
 	fns := make(map[types.NodeID]UpdateNodeFunc, len(updates))
 
-	for id, healthy := range updates {
-		if nv, ok := s.nodeStore.GetNode(id); ok && nv.Unhealthy() == !healthy {
+	for id, v := range updates {
+		if nv, ok := s.nodeStore.GetNode(id); ok && nv.Unhealthy() == !v.Healthy {
 			haHealthUpdates.WithLabelValues("unchanged").Inc()
 
 			continue
 		}
 
-		fns[id] = healthSetter(healthy)
+		fns[id] = healthSetter(v)
 	}
 
 	if len(fns) == 0 {
@@ -2971,7 +3023,7 @@ func (s *State) BatchSetNodeHealth(updates map[types.NodeID]bool) bool {
 
 	for id := range fns {
 		nv, ok := s.nodeStore.GetNode(id)
-		if ok && s.viaNodeHasHealth(nv, updates[id]) {
+		if ok && s.viaNodeHasHealth(nv, updates[id].Healthy) {
 			return true
 		}
 	}
@@ -2984,21 +3036,29 @@ func (s *State) viaNodeHasHealth(node types.NodeView, healthy bool) bool {
 }
 
 // healthSetter returns an UpdateNodeFunc that flips n.Unhealthy to
-// the inverse of healthy, with the same gate as [State.SetNodeHealth]:
+// the inverse of v.Healthy, with the same gate as [State.SetNodeHealth]:
 // an unhealthy mark only sticks when the node is still online and
 // still advertises approved routes, so a node that left HA candidacy
-// between probe dispatch and result does not carry a stale bit.
+// between probe dispatch and result does not carry a stale bit. The
+// session is checked here, in the writer, because a Connect can land
+// between the prober's own check and this write.
 // Bounded labels only: every requested health update lands in exactly one
 // outcome, so the series can be summed to the probe request count.
 var haHealthUpdates = promauto.NewCounterVec(prometheus.CounterOpts{
 	Namespace: prometheusNamespace,
 	Name:      "ha_health_updates_total",
-	Help:      "HA health updates by outcome: unchanged and skipped, applied, or rejected because the node left candidacy.",
+	Help:      "HA health updates by outcome: unchanged and skipped, applied, or rejected because the node left candidacy or the judged session ended.",
 }, []string{"result"})
 
-func healthSetter(healthy bool) UpdateNodeFunc {
+func healthSetter(v HealthVerdict) UpdateNodeFunc {
 	return func(n *types.Node) {
-		if !healthy {
+		if v.Session != 0 && n.SessionEpoch != v.Session {
+			haHealthUpdates.WithLabelValues("rejected").Inc()
+
+			return
+		}
+
+		if !v.Healthy {
 			if !n.Online() || len(n.AllApprovedRoutes()) == 0 {
 				haHealthUpdates.WithLabelValues("rejected").Inc()
 
@@ -3008,7 +3068,7 @@ func healthSetter(healthy bool) UpdateNodeFunc {
 
 		haHealthUpdates.WithLabelValues("changed").Inc()
 
-		n.Unhealthy = !healthy
+		n.Unhealthy = !v.Healthy
 	}
 }
 
@@ -4526,6 +4586,10 @@ func (s *State) registerAuthRequest(
 
 	*by = user
 
+	if user.Disabled {
+		return types.NodeView{}, s.policyChangeSince(genBefore), types.ErrUserDisabled
+	}
+
 	all := s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
 
 	// Named conditions - describe WHAT we found, not HOW we check it.
@@ -4892,6 +4956,10 @@ func (s *State) HandleNodeFromPreAuthKey(
 	pak, err := s.GetPreAuthKey(regReq.Auth.AuthKey)
 	if err != nil {
 		return types.NodeView{}, s.policyChangeSince(genBefore), err
+	}
+
+	if pak.User != nil && pak.User.Disabled {
+		return types.NodeView{}, s.policyChangeSince(genBefore), types.ErrUserDisabled
 	}
 
 	if shouldConsumePreAuthKey(pak) {

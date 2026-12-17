@@ -158,6 +158,14 @@ func routingError(b Backend, routing, status int, code int32) http.HandlerFunc {
 	}
 }
 
+// RateLimited answers a request over `api.rate_limit`, in front of v1, as
+// gRPC's ResourceExhausted Status.
+func RateLimited(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusTooManyRequests)
+	_, _ = fmt.Fprintf(w, `{"code":%d,"message":%q,"details":[]}`, codeResourceExhaust, http.StatusText(http.StatusTooManyRequests))
+}
+
 // writeUnauthorized is the 401 of 0.29's HTTP auth middleware, which ran
 // before the gateway: plain text, not a Status. headscale-admin matches it.
 func writeUnauthorized(ctx huma.Context) {
@@ -209,6 +217,12 @@ func mapError(msg string, err error) error {
 		errors.Is(err, state.ErrAuthCacheClosed):
 		return huma.Error503ServiceUnavailable(msg, err)
 
+	case errors.Is(err, state.ErrPolicyCheckBusy):
+		return huma.ErrorWithHeaders(
+			huma.Error503ServiceUnavailable(msg, err),
+			http.Header{"Retry-After": {"10"}},
+		)
+
 	case errors.Is(err, gorm.ErrRecordNotFound),
 		errors.Is(err, state.ErrNodeNotFound),
 		errors.Is(err, state.ErrNodeNotInNodeStore),
@@ -217,6 +231,9 @@ func mapError(msg string, err error) error {
 		errors.Is(err, state.ErrRegistrationExpired),
 		errors.Is(err, db.ErrWebhookNotFound):
 		return huma.Error404NotFound(msg, err)
+
+	case errors.Is(err, types.ErrUserDisabled):
+		return huma.Error403Forbidden(err.Error(), err)
 
 	case errors.Is(err, state.ErrGivenNameInvalid),
 		errors.Is(err, state.ErrGivenNameTaken),

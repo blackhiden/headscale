@@ -32,6 +32,7 @@ type User struct {
 	Provider      string    `json:"provider"`
 	ProfilePicURL string    `json:"profilePicUrl"`
 	OIDCGroups    []string  `json:"oidcGroups"`
+	Disabled      bool      `json:"disabled"`
 }
 
 // userFromView converts a domain user into the v1 response shape, reading
@@ -54,6 +55,7 @@ func userFromView(u types.UserView) User {
 		Provider:      u.Provider(),
 		ProfilePicURL: u.ProfilePicURL(),
 		OIDCGroups:    u.OIDCGroups().AsSlice(),
+		Disabled:      u.Disabled(),
 	}
 }
 

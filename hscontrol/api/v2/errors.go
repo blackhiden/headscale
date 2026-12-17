@@ -1,6 +1,7 @@
 package apiv2
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/blackhiden/headscale/hscontrol/db"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/state"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 	"tailscale.com/util/multierr"
@@ -26,6 +28,24 @@ type apiError struct {
 	Message string         `json:"message"`
 	Data    []apiErrorData `json:"data,omitempty"`
 	Status  int            `json:"status"`
+}
+
+// RateLimited answers a request over `api.rate_limit`, in front of v2, in
+// the Tailscale error shape.
+func RateLimited(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && r.URL.Path == oauthPath {
+		writeOAuthError(w, http.StatusTooManyRequests, "temporarily_unavailable", "too many requests; wait and try again")
+
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusTooManyRequests)
+	//nolint:errchkjson // the status is sent; a failed write has no one to tell
+	_ = json.NewEncoder(w).Encode(apiError{
+		Message: "too many requests; wait and try again",
+		Status:  http.StatusTooManyRequests,
+	})
 }
 
 // errorResponse declares an answer of status code as v2 sends it:
@@ -190,6 +210,9 @@ func mapError(msg string, err error) error {
 		errors.Is(err, state.ErrNodeNotInNodeStore):
 		return huma.Error404NotFound(msg, err)
 
+	case errors.Is(err, types.ErrUserDisabled):
+		return huma.Error403Forbidden(err.Error(), err)
+
 	case errors.Is(err, db.ErrPreAuthKeyNotTaggedOrOwned),
 		errors.Is(err, db.ErrPreAuthKeyACLTagInvalid),
 		errors.Is(err, db.ErrOAuthClientScopeInvalid),
@@ -203,6 +226,12 @@ func mapError(msg string, err error) error {
 	// The device kept changing between a check and its write.
 	case errors.Is(err, state.ErrNodeRevisionChanged):
 		return huma.Error409Conflict("the device changed while its tags were set; send the request again", err)
+
+	case errors.Is(err, state.ErrPolicyCheckBusy):
+		return huma.ErrorWithHeaders(
+			huma.Error503ServiceUnavailable(err.Error(), err),
+			http.Header{"Retry-After": {"10"}},
+		)
 
 	// A refused policy is answered with its own reason as the message.
 	case errors.Is(err, state.ErrInvalidPolicy):

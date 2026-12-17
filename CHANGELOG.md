@@ -1497,6 +1497,7 @@ maps each one to its replacement.
 - Tag ownership is direct. List each permitted user, group, or tag in the target's `tagOwners`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Each grant `ip` entry accepts one port or range. Replace `"tcp:80,443"` with `"tcp:80", "tcp:443"`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - Simplify policies above 100,000 destination/port-range combinations. Headscale rejects them on load and write. Count each `autogroup:internet` prefix. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- Headscale refuses policy writes above 1,000,000 resolved destination entries. Each address or prefix counts once per port range. A dual-stack device contributes both addresses. `autogroup:self` repeats port rules for each matching source alias. App capabilities count destination prefixes, including those in companion rules. A tailnet that grows past the limit keeps the whole policy and logs a warning.
 - SSH `check` rejects tag or `autogroup:tagged` sources. Use user-owned sources or `accept`. Login `0` no longer means `root`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - `tests.accept` checks every resolved destination node. Narrow assertions where needed. Remove source address ranges from `tests` and `sshTests`. Replace `autogroup:member` in `sshTests` destinations. Offline `policy set` checks user references, `tests`, and `sshTests`. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - User references prefer provider identifier, then email, then username. Email owners win username conflicts. Ambiguous references fail writes, including grants and `nodeAttrs`. Startup and user updates log them and match nobody. Bare `@` matches nobody. Use stable provider identifiers. [#3619](https://github.com/juanfont/headscale/pull/3619)
@@ -1562,6 +1563,8 @@ maps each one to its replacement.
 - A tagged OAuth client issues tokens only for its tags. Its `all` scope still lets a token create an OAuth client with other tags or none, as on Tailscale: give `all` only to a client that may have every tag. OAuth retagging requires permission for all current and requested tags. It replaces the set. Disallowed tags return HTTP 400. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - OAuth clients keep their newest 1,000 tokens. At the limit, new tokens invalidate the oldest, even before expiry. Use separate clients for long-lived integrations. [#3619](https://github.com/juanfont/headscale/pull/3619)
 - V2 device `name` contains the MagicDNS FQDN without its trailing dot. Tagged device `user` shows its join-key creator, when known. Admin-created tagged keys include `userId`. `fields=all` returns empty route lists as `[]`. [#3619](https://github.com/juanfont/headscale/pull/3619)
+- The API uses an approximate sliding limit of 100 requests per client address per 10 seconds across `/api/headscale/v0`, `/api/v2` and `/api/v1`; IPv6 counts per /64. A request over it answers `429` with `Retry-After`: `rate_limited` in API v0. Tune it with `api.rate_limit.requests` and `api.rate_limit.window`; `requests: 0` turns it off. The unix socket, which the CLI uses, is not limited. Behind a reverse proxy, set `trusted_proxies`, or every client counts as the proxy.
+- Policy checks run one at a time: a policy write, dry run or validation (every API) waits up to three seconds for the one running, then answers `503`, `unhealthy` with reason `policy_check_busy` in API v0, with `Retry-After` in v1 and v2. A reload waits its turn.
 - V2 limits schema-validated bodies to 64 KiB. ACL writes and validation allow 1 MiB. Body reads stop after five seconds. Unknown `keyType` returns HTTP 400. Schema-validation details omit submitted values and list at most 20 entries. [#3619](https://github.com/juanfont/headscale/pull/3619)
 
 #### Configuration keys
@@ -1609,6 +1612,7 @@ maps each one to its replacement.
 - A second SIGINT or SIGTERM during the stop ends the process at once. SIGQUIT exits with a goroutine dump, as Go programs do, instead of stopping gracefully. SIGHUP during startup no longer kills the server. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - The stop waits at most 25 seconds for clients, up from 3, then closes what is left: HTTP connections, Noise tunnels and DERP clients. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - Go embedders: `hscontrol.NewHeadscale`, `state.NewState` and `db.NewHeadscaleDatabase` take a context, which stops startup. [#3782](https://github.com/juanfont/headscale/pull/3782)
+- `trusted_proxies` honours only `X-Forwarded-For`, read from the right past the trusted ranges. `True-Client-IP` and `X-Real-IP` are no longer read: proxies such as nginx pass a client's own values on, so a client could pick its address. Make the proxy add the client to `X-Forwarded-For`, as nginx with `$proxy_add_x_forwarded_for`, Caddy, Traefik and Apache's `mod_proxy` do.
 
 #### Removed and renamed configuration options
 
@@ -1736,6 +1740,7 @@ Every option below is under `services.headscale`.
 - `AllowedIPs` list the node's own addresses first. `tailscale whois` reads them in this order. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A logout from a deleted device does not register the device again. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - A logout that arrives after the device logged in again under a new node key no longer logs out or deletes the new login.
+- An HA router that reconnects while it is being probed keeps its routes. A probe timeout of its old session no longer marks the new session unhealthy. [#3837](https://github.com/juanfont/headscale/pull/3837)
 - SSH `localpart:` rules ignore email local parts that are only digits. `0@domain` no longer maps to `root`. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - `user:*@domain` matches the users of that email domain. [#3649](https://github.com/juanfont/headscale/pull/3649)
 - Tagged nodes do not get `is-admin`. [#3649](https://github.com/juanfont/headscale/pull/3649)
@@ -1816,6 +1821,8 @@ Every option below is under `services.headscale`.
 - The IP allocators never hand out an address in `fd7a:115c:a1e0:b1a::/64`. The Tailscale client reads that range as IPv4 routes mapped into IPv6 (4via6). The random strategy could draw one, and a node with that address did not work. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - Peers drop a node's old disco key when the node reports none. The cleared key went out as a patch, which the wire leaves out, so peers kept the old key. [#3757](https://github.com/juanfont/headscale/pull/3757)
 - `GET /api/v1/node` and the v2 user list read all items from one state. A route failover during the request could list a prefix under two routers, or under none. [#3829](https://github.com/juanfont/headscale/pull/3829)
+- An ephemeral node whose key has expired is deleted when it logs out, as any other ephemeral node is. It was answered as expired and kept until the inactivity timeout. [#3845](https://github.com/juanfont/headscale/pull/3845)
+- Of two concurrent deletes of one node, `DELETE /api/v1/node/{id}` and `DELETE /api/v2/device/{id}` answer the one that finds the node gone with 404, as a later delete already was, not with success. [#3842](https://github.com/juanfont/headscale/pull/3842)
 
 - The configuration search path now also includes `$XDG_CONFIG_HOME/headscale` and `$XDG_CONFIG_DIRS`, and the files `config.json` and `config.hujson`. [#3674](https://github.com/juanfont/headscale/pull/3674)
 - `HEADSCALE_DEBUG_DUMP_CONFIG` prints the configuration as YAML, with secrets redacted. [#3677](https://github.com/juanfont/headscale/pull/3677)

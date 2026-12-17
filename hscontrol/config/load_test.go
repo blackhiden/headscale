@@ -4446,7 +4446,7 @@ tailsql:
 		},
 		{
 			// Clients read a non-address as "skip this family, no DNS".
-			// https://github.com/juanfont/headscale/issues/3769
+			// https://github.com/blackhiden/headscale/issues/3769
 			name: "embedded derp published by a hostname in ipv4",
 			file: valid + derpServer + "    ipv4: derp.example.com\n",
 			want: []string{"derp.server.ipv4 is not an IPv4 address"},
@@ -4464,6 +4464,20 @@ tailsql:
 			file: valid + derpServer + "    ipv4: 198.51.100.1\n    ipv6: 2001:db8::1\n",
 		},
 		{name: "embedded derp left to DNS", file: valid + derpServer},
+		{
+			name: "rate limit with a negative count",
+			file: valid + "api:\n  rate_limit:\n    requests: -1\n",
+			want: []string{"api.rate_limit.requests is negative"},
+		},
+		{
+			name: "rate limit with a window under a second",
+			file: valid + "api:\n  rate_limit:\n    window: 100ms\n",
+			want: []string{"api.rate_limit.window is below the minimum"},
+		},
+		{
+			name: "rate limit off needs no window",
+			file: valid + "api:\n  rate_limit:\n    requests: 0\n    window: 0s\n",
+		},
 		{
 			name: "every rule, in order",
 			file: everyRule,
