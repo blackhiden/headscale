@@ -122,6 +122,10 @@ func (v UserView) OIDCGroups() views.Slice[string] { return views.SliceOf(v.ж.O
 // TODO(kradalby): See if we can fill in Gravatar here.
 func (v UserView) ProfilePicURL() string { return v.ж.ProfilePicURL }
 
+// Disabled users cannot authenticate, register nodes or use their
+// existing machines; disabling one expires the nodes it owns.
+func (v UserView) Disabled() bool { return v.ж.Disabled }
+
 // A compilation failure here means this code must be regenerated, with the command at the top of this file.
 var _UserViewNeedsRegeneration = User(struct {
 	gorm.Model
@@ -132,6 +136,7 @@ var _UserViewNeedsRegeneration = User(struct {
 	Provider           string
 	OIDCGroups         []string
 	ProfilePicURL      string
+	Disabled           bool
 }{})
 
 // View returns a read-only view of Node.

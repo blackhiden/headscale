@@ -1153,6 +1153,45 @@ func forgetUser(n *types.Node, uid uint, gone set.Set[uint64]) {
 	n.AuthKey = &key
 }
 
+// SetUserDisabled disables or enables a user. Disabling a user blocks its
+// sign-in and registration and expires every node the user owns; enabling it
+// lets it sign in and register again. Disabling and enabling are idempotent.
+func (s *State) SetUserDisabled(userID types.UserID, disabled bool) (*types.User, []change.Change, error) {
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+
+	user, userChange, err := s.UpdateUser(userID, func(u *types.User) error {
+		u.Disabled = disabled
+
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	changes := []change.Change{userChange}
+	if !disabled {
+		return user, changes, nil
+	}
+
+	now := time.Now()
+
+	for _, node := range s.ListNodesByUser(userID).All() {
+		_, nodeChange, expireErr := s.ExpireNodeAt(node.ID(), now)
+		if expireErr != nil {
+			if errors.Is(expireErr, ErrNodeNotFound) || errors.Is(expireErr, ErrNodeNotInNodeStore) {
+				continue
+			}
+
+			return user, changes, expireErr
+		}
+
+		changes = append(changes, nodeChange)
+	}
+
+	return user, changes, nil
+}
+
 // RenameUser changes a user's name. The new name must be unique and a valid
 // username. OIDC users are refused: their name comes from the identity provider.
 //
@@ -4547,6 +4586,10 @@ func (s *State) registerAuthRequest(
 
 	*by = user
 
+	if user.Disabled {
+		return types.NodeView{}, s.policyChangeSince(genBefore), types.ErrUserDisabled
+	}
+
 	all := s.nodeStore.GetNodesByMachineKeyAllUsers(machineKey)
 
 	// Named conditions - describe WHAT we found, not HOW we check it.
@@ -4913,6 +4956,10 @@ func (s *State) HandleNodeFromPreAuthKey(
 	pak, err := s.GetPreAuthKey(regReq.Auth.AuthKey)
 	if err != nil {
 		return types.NodeView{}, s.policyChangeSince(genBefore), err
+	}
+
+	if pak.User != nil && pak.User.Disabled {
+		return types.NodeView{}, s.policyChangeSince(genBefore), types.ErrUserDisabled
 	}
 
 	if shouldConsumePreAuthKey(pak) {

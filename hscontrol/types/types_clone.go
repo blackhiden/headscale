@@ -37,6 +37,7 @@ var _UserCloneNeedsRegeneration = User(struct {
 	Provider           string
 	OIDCGroups         []string
 	ProfilePicURL      string
+	Disabled           bool
 }{})
 
 // Clone makes a deep copy of Node.
@@ -62,9 +63,6 @@ func (src *Node) Clone() *Node {
 		dst.UserID = new(*src.UserID)
 	}
 	dst.User = src.User.Clone()
-	if dst.User != nil {
-		dst.User = new(*src.User)
-	}
 	if dst.CreatedByUserID != nil {
 		dst.CreatedByUserID = new(*src.CreatedByUserID)
 	}

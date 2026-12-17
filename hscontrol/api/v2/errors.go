@@ -12,6 +12,7 @@ import (
 	"github.com/blackhiden/headscale/hscontrol/db"
 	policyv2 "github.com/blackhiden/headscale/hscontrol/policy/v2"
 	"github.com/blackhiden/headscale/hscontrol/state"
+	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
 	"tailscale.com/util/multierr"
@@ -208,6 +209,9 @@ func mapError(msg string, err error) error {
 		errors.Is(err, state.ErrNodeNotFound),
 		errors.Is(err, state.ErrNodeNotInNodeStore):
 		return huma.Error404NotFound(msg, err)
+
+	case errors.Is(err, types.ErrUserDisabled):
+		return huma.Error403Forbidden(err.Error(), err)
 
 	case errors.Is(err, db.ErrPreAuthKeyNotTaggedOrOwned),
 		errors.Is(err, db.ErrPreAuthKeyACLTagInvalid),

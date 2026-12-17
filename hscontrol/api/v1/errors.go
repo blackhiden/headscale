@@ -232,6 +232,9 @@ func mapError(msg string, err error) error {
 		errors.Is(err, db.ErrWebhookNotFound):
 		return huma.Error404NotFound(msg, err)
 
+	case errors.Is(err, types.ErrUserDisabled):
+		return huma.Error403Forbidden(err.Error(), err)
+
 	case errors.Is(err, state.ErrGivenNameInvalid),
 		errors.Is(err, state.ErrGivenNameTaken),
 		errors.Is(err, state.ErrNodeNameNotUnique),

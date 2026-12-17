@@ -49,6 +49,9 @@ type (
 	deleteUserOutput struct {
 		Body struct{}
 	}
+	userDisabledInput struct {
+		ID string `format:"uint64" path:"id"`
+	}
 )
 
 type (
@@ -160,6 +163,42 @@ func registerUsers(api huma.API, b Backend) {
 
 		return &deleteUserOutput{}, nil
 	})
+
+	for _, op := range []struct {
+		operationID string
+		path        string
+		summary     string
+		disabled    bool
+	}{
+		{"disableUser", "/api/v1/user/{id}/disable", "Disable user", true},
+		{"enableUser", "/api/v1/user/{id}/enable", "Enable user", false},
+	} {
+		huma.Register(api, huma.Operation{
+			OperationID: op.operationID,
+			Method:      http.MethodPost,
+			Path:        op.path,
+			Summary:     op.summary,
+			Tags:        []string{"Users"},
+			Security:    bearerAuth,
+		}, func(_ context.Context, in *userDisabledInput) (*userOutput, error) {
+			id, err := parseUserID(in.ID)
+			if err != nil {
+				return nil, err
+			}
+
+			user, changes, err := b.State.SetUserDisabled(id, op.disabled)
+			if err != nil {
+				return nil, mapError("changing user status", err)
+			}
+
+			b.Change(changes...)
+
+			out := &userOutput{}
+			out.Body.User = userFromView(user.View())
+
+			return out, nil
+		})
+	}
 
 	huma.Register(api, huma.Operation{
 		OperationID: "listUsers",
