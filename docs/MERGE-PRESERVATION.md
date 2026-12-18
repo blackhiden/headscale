@@ -42,6 +42,7 @@ Stable IDs are used in conflict notes, commit messages, and the decision log.
 | `FP-015` | Deliberate removals | Doni Arsy | Negative list | `*.md` ignore, removed agent docs — do **not** restore |
 | `FP-016` | Headplane gitlink selection | Doni Arsy | Active | `headplane` gitlink, `pnpm run check:fork` |
 | `FP-017` | Legacy fork config key aliases | Denny Lastpaste | Active | `hscontrol/config/keys.go`, `applyLegacyAliases`, `derp.server.auto_update_enabled` |
+| `FP-018` | Headplane custom groups and notes | Denny Lastpaste | Active / DO NOT REMOVE | `headplane/app/server/annotations.ts`, `resource_annotations`, `update_metadata`, `resolveMachineAnnotation` |
 
 ## 2. Scope and attribution
 
@@ -431,6 +432,57 @@ notes and the decision log.
 - **Verify:** `go test ./hscontrol/config -run '^TestConfigSource$' -count=1`
   and `headscale check config -f <config-with-legacy-keys>`.
 
+### FP-018 — Headplane custom groups and notes
+
+- **Author:** Denny Lastpaste
+- **Status:** Active — **DO NOT REMOVE**
+- **Last known good:** `776b068` (custom groups/notes) plus the follow-up
+  commit for owner-group inheritance and group filters.
+- **Protected paths:** `headplane/app/server/annotations.ts`,
+  `headplane/app/utils/annotations.ts`, `headplane/app/server/db/schema.ts`,
+  `headplane/app/server/context.ts`,
+  `headplane/drizzle/20261218000000_add_resource_annotations/migration.sql`,
+  `headplane/app/components/metadata-dialog.tsx`,
+  `headplane/app/components/metadata-display.tsx`,
+  `headplane/app/components/textarea.tsx`,
+  `headplane/app/components/filter-dropdown.tsx`,
+  `headplane/app/routes/machines/`, `headplane/app/routes/users/`,
+  `headplane/docs/MERGE-PRESERVATION.md`, `docs/MERGE-PRESERVATION.md`,
+  `headplane/SCHEMA.md`, `headplane/docs/SPECIFICATION.md`,
+  `headplane/docs/features/acls.mdx`.
+- **Required tokens:** `resource_annotations`, `resourceAnnotations`,
+  `annotationsContext`, `createAnnotationService`, `update_metadata`,
+  `resolveMachineAnnotation`, `MetadataDialog`, `GroupChips`, `NotePreview`,
+  `filterGroup`, `20261218000000_add_resource_annotations`.
+- **Contract:** Machines and Headscale users store Headplane-local custom
+  **Groups** and an editable **Note** in SQLite table `resource_annotations`,
+  keyed by `(resource_type, resource_id)` for `"machine"` or
+  `"headscale_user"`. This metadata is separate from Headscale ACL policy
+  groups and tags; the ACL editor remains **Edit ACL groups**. Group names are
+  1–40 characters without control characters, notes are at most 1000
+  characters, and empty groups plus an empty note delete the row. Deleting a
+  machine or Headscale user through Headplane removes its annotation.
+  A machine with no custom groups of its own inherits its owning Headscale
+  user's groups via `resolveMachineAnnotation`; its own groups override that
+  inheritance once set, and tagged-devices users are excluded. The Machines
+  table and Unlinked Headscale Users table both expose a custom-group filter
+  (`?group=...`).
+- **Conflict rule:** Keep the schema table, Drizzle migration, annotation
+  service, `annotationsContext`, both `update_metadata` action intents, delete
+  cleanup, inherited groups, metadata dialog/chips/note UI, group filters,
+  tests, and docs. Upstream rewrites of the Machines/Users route files,
+  `context.ts`, or `schema.ts` can silently drop these; merge by hand and
+  re-apply the annotation loading and action wiring. Never delete the
+  migration and never stop distinguishing custom Groups from ACL groups.
+- **Restore:** `git checkout <last-good> -- headplane` to restore the pinned
+  submodule, then in `headplane`:
+  `git checkout <submodule-last-good> -- app/server/annotations.ts app/utils/annotations.ts app/server/db/schema.ts app/server/context.ts drizzle/20261218000000_add_resource_annotations app/components/metadata-dialog.tsx app/components/metadata-display.tsx app/components/textarea.tsx app/components/filter-dropdown.tsx app/routes/machines app/routes/users`.
+  Also restore `headplane/docs/MERGE-PRESERVATION.md` and this file.
+- **Verify:** `git -C headplane pnpm run check:fork`;
+  `git -C headplane pnpm exec vitest run --project unit tests/unit/utils/annotations.test.ts tests/unit/server/annotations.test.ts`;
+  integration tests `tests/integration/headplane/machines.test.ts` and
+  `tests/integration/headplane/users.test.ts`; and `git -C headplane pnpm run build`.
+
 ## 4. One-Command Preservation Audit
 
 Run this immediately after resolving merge conflicts and before committing the
@@ -459,6 +511,8 @@ for p in \
   docs/MERGE-PRESERVATION.md SCHEMA.md docs/ref/extending.md \
   docs/usage/observability.md docs/usage/ui-guide.md \
   headplane/app/update-check headplane/app/components/qr-scanner \
+  headplane/app/server/annotations.ts headplane/app/utils/annotations.ts \
+  headplane/drizzle/20261218000000_add_resource_annotations/migration.sql \
   headplane/scripts/check-fork-features.sh \
   headplane/docs/MERGE-PRESERVATION.md; do
   need_path "$p"
@@ -501,6 +555,14 @@ need_token headplane/app/server/context.ts 'buildLocalAdmin'
 need_token headplane/app/server/db/schema.ts "'password'"
 need_token headplane/app/server/web/auth.ts 'createPasswordSession'
 need_token headplane/app/routes/machines/scan-qr.tsx 'scan-qr'
+need_token headplane/app/server/annotations.ts 'resourceAnnotations'
+need_token headplane/app/server/db/schema.ts 'resource_annotations'
+need_token headplane/app/utils/annotations.ts 'resolveMachineAnnotation'
+need_token headplane/app/routes/machines/machine-actions.ts 'update_metadata'
+need_token headplane/app/routes/users/user-actions.ts 'update_metadata'
+need_token headplane/app/routes/machines/overview.tsx 'filterGroup'
+need_token headplane/app/routes/users/overview.tsx 'filterGroup'
+need_token headplane/app/components/metadata-dialog.tsx 'update_metadata'
 need_token headplane/package.json 'check:fork'
 
 echo "HEAD gitlink:  $(git ls-tree HEAD headplane)"
@@ -569,6 +631,7 @@ go test ./hscontrol/...
 | `hscontrol/qr/` missing | `FP-009` | Restore QR package and templates |
 | `/ready` or `ReadyHandler` absent | `FP-011` | Restore handler and route |
 | `docs/MERGE-PRESERVATION.md` deleted | `FP-013` | Restore from backup branch or git history |
+| Custom Groups/Note columns, `resource_annotations`, or `update_metadata` absent | `FP-018` | Restore annotation service/migration, re-apply route/action/UI changes, and run `git -C headplane pnpm run check:fork` |
 | `*.md` removed from `.gitignore` | `FP-015` | Restore ignore rule unless explicitly retired |
 
 ## 7. Merge decision log
@@ -748,10 +811,13 @@ The following are **not** covered by CI and must be checked with section 4:
 - `FP-014` single-line fixes
 - `FP-016` gitlink selection
 - `FP-017` legacy config key aliases
+- `FP-018` Headplane custom groups/notes (submodule `check:fork` also verifies
+  the annotation service, schema/context/action hooks, filters, and marker
+  block)
 
 Submodule-side features are covered by
 `git -C headplane pnpm run check:fork`, which checks local admin files, login
-integration, build defines, and the QR scanner.
+integration, build defines, the QR scanner, and custom groups/notes.
 
 ## 9. Known limitations and current discrepancies
 
