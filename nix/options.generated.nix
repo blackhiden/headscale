@@ -24,7 +24,7 @@ in
   server_url = lib.mkOption {
     type = lib.types.str;
     description = ''
-      The URL clients connect to, with its `http://` or `https://` scheme, e.g. `https://headscale.example.com:443`. A trailing slash is trimmed on load. The hostname cannot be the same as `dns.base_domain` or any sub-domain that would cause the Headscale instance to have a `server_url` inside the MagicDNS namespace.
+      The URL clients connect to, with its `http://` or `https://` scheme, e.g. `https://headscale.example.com`. A trailing slash is trimmed on load. The hostname cannot be the same as `dns.base_domain` or any sub-domain that would cause the Headscale instance to have a `server_url` inside the MagicDNS namespace.
 
       Required.
     '';
@@ -100,7 +100,7 @@ in
       type = t.prefix;
       default = "100.64.0.0/10";
       description = ''
-        The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use a prefix inside `100.64.0.0/10`. A range outside it is not supported and logs a warning.
+        The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use a prefix inside `100.64.0.0/10`. A range outside it is unsupported and headscale will refuse to start.
       '';
       example = "100.64.0.0/24";
     };
@@ -108,7 +108,7 @@ in
       type = t.prefix;
       default = "fd7a:115c:a1e0::/48";
       description = ''
-        The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is not supported and logs a warning.
+        The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is unsupported and headscale will refuse to start.
       '';
       example = "fd7a:115c:a1e0::/64";
     };

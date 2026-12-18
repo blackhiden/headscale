@@ -647,6 +647,44 @@ Append one row for every upstream merge. Never delete old rows.
 | 2026-11-28 | `00822e63` | this commit | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-12-08 | `01eff91a` | `2c379c8d` | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-12-11 | `ab0b280fcdabb1509adfb4c2b3031a3d5fb7618e` | this merge | `FP-001`–`FP-017` | none | module/import conflict resolutions; FP-017 refresh interval compatibility | PASS | Cline |
+| 2026-12-19 | `91d5cce379c2f5ad91ade49765eb5c0a6cafd102` | this merge | `FP-001`–`FP-018` | none | module/import conflict resolutions; fork RBAC, OIDC-group policy parsing, disabled-user guard, legacy config aliases | PASS | Cline |
+
+Notes for the 2026-12-19 `91d5cce37` merge:
+
+- Upstream changes accepted: the 0.30 changelog restructure, YAML v4
+  configuration parsing, `autogroup:member`/`autogroup:tagged` tag ownership,
+  policy resolved-limit counting, the 90-column wrap, and the new upstream
+  servertest captures.
+- Upstream changes rejected to preserve fork behavior: none. The fork's v1 RBAC
+  (`authMiddleware`), OIDC-group policy parsing (`unmarshalPolicyWithUsers`),
+  disabled-user OIDC guard, legacy config aliases (`FP-017`), and module path
+  were kept.
+- Features explicitly retired: none.
+- Conflicts resolved: `CHANGELOG.md` (upstream 0.30 intro and upgrade checklist
+  plus the fork's Phase 11/12 sections), `docs/about/releases.md` (fork URLs
+  plus upstream changelog paragraph), `hscontrol/api/v1/api.go` (fork RBAC
+  condition), `hscontrol/apiv1_harness_test.go`, `hscontrol/app.go`,
+  `hscontrol/config/generate.go`, `hscontrol/config/reference.go`,
+  `hscontrol/db/versioncheck.go`, `hscontrol/dns/extrarecords.go`,
+  `hscontrol/oidc.go` (fork disabled-user guard with upstream formatting),
+  `hscontrol/policy/v2/policy.go` (`unmarshalPolicyWithUsers` with upstream
+  formatting), `hscontrol/policy/v2/types.go`, `hscontrol/serve_test.go`,
+  `hscontrol/templates/design.go` (fork `cssDefaultForegroundLight`),
+  `hscontrol/templates/general.go`, and `hscontrol/types/users.go`
+  (`ErrUserDisabled`).
+- The `headplane` gitlink remained `75d4b1222aab65a0c50b77dbae5782e31b6086f0`.
+- Validation: preservation audit PASS; `git diff --check` PASS;
+  `pnpm run check:fork` PASS; `go build ./cmd/headscale` PASS;
+  `go test -gcflags='-e' -run '^$' ./...` PASS; `go test ./hscontrol/policy/v2`,
+  `./hscontrol/state`, `./hscontrol/types`, `./hscontrol/qr`, and the focused
+  `hscontrol` API tests PASS. Pre-existing failures that reproduce on pre-merge
+  `8e3ad35a8`: `hscontrol/config` (`TestBadConfigs`, `TestConfigCompat`,
+  `TestRoundTrip` — missing `testdata/bad` and `testdata/compat`),
+  `hscontrol/db` (`TestMigrationsKeepTheirSchema` — fork migrations lack golden
+  files), and `hscontrol/updatecheck` (`TestFetchRemoteShortCommit_Success`,
+  `TestFetchRemoteLatestRelease_Success` — test expects `blackhiden`, code
+  defaults to `arsydoni4326-alt`).
+- Follow-up work: none for fork feature preservation.
 
 Notes for the 2026-12-08 `01eff91a` merge:
 
