@@ -126,7 +126,8 @@ func TestACLHostsInNetMapTable(t *testing.T) {
 						},
 					},
 				},
-			}, want: map[string]int{
+			},
+			want: map[string]int{
 				"user1@test.no": 3, // ns1 + ns2
 				"user2@test.no": 3, // ns2 + ns1
 			},
@@ -153,7 +154,8 @@ func TestACLHostsInNetMapTable(t *testing.T) {
 						},
 					},
 				},
-			}, want: map[string]int{
+			},
+			want: map[string]int{
 				"user1@test.no": 1,
 				"user2@test.no": 1,
 			},
@@ -169,32 +171,45 @@ func TestACLHostsInNetMapTable(t *testing.T) {
 						Action:  "accept",
 						Sources: []policyv2.Alias{usernamep("user1@")},
 						Destinations: []policyv2.AliasWithPorts{
-							aliasWithPorts(usernamep("user1@"), tailcfg.PortRange{First: 22, Last: 22}),
+							aliasWithPorts(
+								usernamep("user1@"),
+								tailcfg.PortRange{First: 22, Last: 22},
+							),
 						},
 					},
 					{
 						Action:  "accept",
 						Sources: []policyv2.Alias{usernamep("user2@")},
 						Destinations: []policyv2.AliasWithPorts{
-							aliasWithPorts(usernamep("user2@"), tailcfg.PortRange{First: 22, Last: 22}),
+							aliasWithPorts(
+								usernamep("user2@"),
+								tailcfg.PortRange{First: 22, Last: 22},
+							),
 						},
 					},
 					{
 						Action:  "accept",
 						Sources: []policyv2.Alias{usernamep("user1@")},
 						Destinations: []policyv2.AliasWithPorts{
-							aliasWithPorts(usernamep("user2@"), tailcfg.PortRange{First: 22, Last: 22}),
+							aliasWithPorts(
+								usernamep("user2@"),
+								tailcfg.PortRange{First: 22, Last: 22},
+							),
 						},
 					},
 					{
 						Action:  "accept",
 						Sources: []policyv2.Alias{usernamep("user2@")},
 						Destinations: []policyv2.AliasWithPorts{
-							aliasWithPorts(usernamep("user1@"), tailcfg.PortRange{First: 22, Last: 22}),
+							aliasWithPorts(
+								usernamep("user1@"),
+								tailcfg.PortRange{First: 22, Last: 22},
+							),
 						},
 					},
 				},
-			}, want: map[string]int{
+			},
+			want: map[string]int{
 				"user1@test.no": 3,
 				"user2@test.no": 3,
 			},
@@ -229,7 +244,8 @@ func TestACLHostsInNetMapTable(t *testing.T) {
 						},
 					},
 				},
-			}, want: map[string]int{
+			},
+			want: map[string]int{
 				"user1@test.no": 3, // ns1 + ns2
 				"user2@test.no": 3, // ns1 + ns2 (return path)
 			},
@@ -269,7 +285,8 @@ func TestACLHostsInNetMapTable(t *testing.T) {
 						),
 					},
 				},
-			}, want: map[string]int{
+			},
+			want: map[string]int{
 				"user1@test.no": 3, // ns1 + ns2
 				"user2@test.no": 3, // ns1 + ns2 (return path)
 			},
@@ -287,7 +304,8 @@ func TestACLHostsInNetMapTable(t *testing.T) {
 						},
 					},
 				},
-			}, want: map[string]int{
+			},
+			want: map[string]int{
 				"user1@test.no": 3, // ns1 + ns2
 				"user2@test.no": 3, // ns2 + ns1
 			},
@@ -312,7 +330,11 @@ func TestACLHostsInNetMapTable(t *testing.T) {
 			allClients, err := scenario.ListTailscaleClients()
 			require.NoError(t, err)
 
-			err = scenario.WaitForTailscaleSyncWithPeerCount(testCase.want["user1@test.no"], integrationutil.PeerSyncTimeout(), integrationutil.PeerSyncRetryInterval())
+			err = scenario.WaitForTailscaleSyncWithPeerCount(
+				testCase.want["user1@test.no"],
+				integrationutil.PeerSyncTimeout(),
+				integrationutil.PeerSyncRetryInterval(),
+			)
 			require.NoError(t, err)
 
 			for _, client := range allClients {
@@ -337,14 +359,18 @@ func TestACLHostsInNetMapTable(t *testing.T) {
 func TestACLAllowUser80Dst(t *testing.T) {
 	IntegrationSkip(t)
 
-	scenario := aclScenario(t,
+	scenario := aclScenario(
+		t,
 		&policyv2.Policy{
 			ACLs: []policyv2.ACL{
 				{
 					Action:  "accept",
 					Sources: []policyv2.Alias{usernamep("user1@")},
 					Destinations: []policyv2.AliasWithPorts{
-						aliasWithPorts(usernamep("user2@"), tailcfg.PortRange{First: 80, Last: 80}),
+						aliasWithPorts(
+							usernamep("user2@"),
+							tailcfg.PortRange{First: 80, Last: 80},
+						),
 					},
 				},
 			},
@@ -370,7 +396,12 @@ func TestACLAllowUser80Dst(t *testing.T) {
 			t.Logf("url from %s to %s", client.Hostname(), url)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "Verifying user1 can reach user2")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"Verifying user1 can reach user2",
+				)
 			}, integrationutil.ScaledTimeout(20*time.Second), integrationutil.SlowPoll, "Verifying user1 can reach user2")
 		}
 	}
@@ -394,17 +425,24 @@ func TestACLAllowUser80Dst(t *testing.T) {
 func TestACLDenyAllPort80(t *testing.T) {
 	IntegrationSkip(t)
 
-	scenario := aclScenario(t,
+	scenario := aclScenario(
+		t,
 		&policyv2.Policy{
 			Groups: policyv2.Groups{
-				policyv2.Group("group:integration-acl-test"): []policyv2.Username{policyv2.Username("user1@"), policyv2.Username("user2@")},
+				policyv2.Group("group:integration-acl-test"): []policyv2.Username{
+					policyv2.Username("user1@"),
+					policyv2.Username("user2@"),
+				},
 			},
 			ACLs: []policyv2.ACL{
 				{
 					Action:  "accept",
 					Sources: []policyv2.Alias{groupp("group:integration-acl-test")},
 					Destinations: []policyv2.AliasWithPorts{
-						aliasWithPorts(wildcard(), tailcfg.PortRange{First: 22, Last: 22}),
+						aliasWithPorts(
+							wildcard(),
+							tailcfg.PortRange{First: 22, Last: 22},
+						),
 					},
 				},
 			},
@@ -444,7 +482,8 @@ func TestACLDenyAllPort80(t *testing.T) {
 func TestACLAllowUserDst(t *testing.T) {
 	IntegrationSkip(t)
 
-	scenario := aclScenario(t,
+	scenario := aclScenario(
+		t,
 		&policyv2.Policy{
 			ACLs: []policyv2.ACL{
 				{
@@ -477,7 +516,12 @@ func TestACLAllowUserDst(t *testing.T) {
 			t.Logf("url from %s to %s", client.Hostname(), url)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "Verifying user1 can reach user2")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"Verifying user1 can reach user2",
+				)
 			}, integrationutil.ScaledTimeout(20*time.Second), integrationutil.SlowPoll, "Verifying user1 can reach user2")
 		}
 	}
@@ -503,7 +547,8 @@ func TestACLAllowUserDst(t *testing.T) {
 func TestACLAllowStarDst(t *testing.T) {
 	IntegrationSkip(t)
 
-	scenario := aclScenario(t,
+	scenario := aclScenario(
+		t,
 		&policyv2.Policy{
 			ACLs: []policyv2.ACL{
 				{
@@ -536,7 +581,12 @@ func TestACLAllowStarDst(t *testing.T) {
 			t.Logf("url from %s to %s", client.Hostname(), url)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "Verifying user1 can reach user2")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"Verifying user1 can reach user2",
+				)
 			}, integrationutil.ScaledTimeout(20*time.Second), integrationutil.SlowPoll, "Verifying user1 can reach user2")
 		}
 	}
@@ -600,7 +650,12 @@ func TestACLNamedHostsCanReachBySubnet(t *testing.T) {
 			t.Logf("url from %s to %s", client.Hostname(), url)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "Verifying user1 can reach user2")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"Verifying user1 can reach user2",
+				)
 			}, integrationutil.ScaledTimeout(20*time.Second), integrationutil.SlowPoll, "Verifying user1 can reach user2")
 		}
 	}
@@ -617,7 +672,12 @@ func TestACLNamedHostsCanReachBySubnet(t *testing.T) {
 			t.Logf("url from %s to %s", client.Hostname(), url)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "Verifying user2 can reach user1")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"Verifying user2 can reach user1",
+				)
 			}, integrationutil.ScaledTimeout(20*time.Second), integrationutil.SlowPoll, "Verifying user2 can reach user1")
 		}
 	}
@@ -710,9 +770,15 @@ func TestACLNamedHostsCanReach(t *testing.T) {
 			test3Addr: "[fd7a:115c:a1e0::3]",
 			policy: policyv2.Policy{
 				Hosts: policyv2.Hosts{
-					"test1": policyv2.Prefix(netip.MustParsePrefix("fd7a:115c:a1e0::1/128")),
-					"test2": policyv2.Prefix(netip.MustParsePrefix("fd7a:115c:a1e0::2/128")),
-					"test3": policyv2.Prefix(netip.MustParsePrefix("fd7a:115c:a1e0::3/128")),
+					"test1": policyv2.Prefix(
+						netip.MustParsePrefix("fd7a:115c:a1e0::1/128"),
+					),
+					"test2": policyv2.Prefix(
+						netip.MustParsePrefix("fd7a:115c:a1e0::2/128"),
+					),
+					"test3": policyv2.Prefix(
+						netip.MustParsePrefix("fd7a:115c:a1e0::3/128"),
+					),
 				},
 				ACLs: []policyv2.ACL{
 					// Everyone can curl test3
@@ -738,11 +804,7 @@ func TestACLNamedHostsCanReach(t *testing.T) {
 
 	for name, testCase := range tests {
 		t.Run(name, func(t *testing.T) {
-			scenario := aclScenario(t,
-				&testCase.policy,
-				"acl-namedreach",
-				2,
-			)
+			scenario := aclScenario(t, &testCase.policy, "acl-namedreach", 2)
 			defer scenario.ShutdownAssertNoPanics(t)
 
 			// Since user/users don't matter here, we basically expect that
@@ -852,7 +914,10 @@ func TestACLDevice1CanAccessDevice2(t *testing.T) {
 						Action:  "accept",
 						Sources: []policyv2.Alias{prefixp("100.64.0.1/32")},
 						Destinations: []policyv2.AliasWithPorts{
-							aliasWithPorts(prefixp("100.64.0.2/32"), tailcfg.PortRangeAny),
+							aliasWithPorts(
+								prefixp("100.64.0.2/32"),
+								tailcfg.PortRangeAny,
+							),
 						},
 					},
 				},
@@ -867,7 +932,10 @@ func TestACLDevice1CanAccessDevice2(t *testing.T) {
 						Action:  "accept",
 						Sources: []policyv2.Alias{prefixp("fd7a:115c:a1e0::1/128")},
 						Destinations: []policyv2.AliasWithPorts{
-							aliasWithPorts(prefixp("fd7a:115c:a1e0::2/128"), tailcfg.PortRangeAny),
+							aliasWithPorts(
+								prefixp("fd7a:115c:a1e0::2/128"),
+								tailcfg.PortRangeAny,
+							),
 						},
 					},
 				},
@@ -897,8 +965,12 @@ func TestACLDevice1CanAccessDevice2(t *testing.T) {
 			test2Addr: "[fd7a:115c:a1e0::2]",
 			policy: policyv2.Policy{
 				Hosts: policyv2.Hosts{
-					"test1": policyv2.Prefix(netip.MustParsePrefix("fd7a:115c:a1e0::1/128")),
-					"test2": policyv2.Prefix(netip.MustParsePrefix("fd7a:115c:a1e0::2/128")),
+					"test1": policyv2.Prefix(
+						netip.MustParsePrefix("fd7a:115c:a1e0::1/128"),
+					),
+					"test2": policyv2.Prefix(
+						netip.MustParsePrefix("fd7a:115c:a1e0::2/128"),
+					),
 				},
 				ACLs: []policyv2.ACL{
 					{
@@ -918,8 +990,12 @@ func TestACLDevice1CanAccessDevice2(t *testing.T) {
 			test2Addr: "100.64.0.2",
 			policy: policyv2.Policy{
 				Groups: policyv2.Groups{
-					policyv2.Group("group:one"): []policyv2.Username{policyv2.Username("user1@")},
-					policyv2.Group("group:two"): []policyv2.Username{policyv2.Username("user2@")},
+					policyv2.Group("group:one"): []policyv2.Username{
+						policyv2.Username("user1@"),
+					},
+					policyv2.Group("group:two"): []policyv2.Username{
+						policyv2.Username("user2@"),
+					},
 				},
 				ACLs: []policyv2.ACL{
 					{
@@ -973,7 +1049,12 @@ func TestACLDevice1CanAccessDevice2(t *testing.T) {
 
 			// test2 cannot query test1 (asymmetric policy)
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlFailWithCollect(c, test2, test1URL, "test2 should not reach test1")
+				assertCurlFailWithCollect(
+					c,
+					test2,
+					test1URL,
+					"test2 should not reach test1",
+				)
 			}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "test2 should NOT reach test1")
 		})
 	}
@@ -1035,7 +1116,12 @@ func TestPolicyUpdateWhileRunningWithCLIInDatabase(t *testing.T) {
 			t.Logf("url from %s to %s", client.Hostname(), url)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "Verifying user1 can reach user2")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"Verifying user1 can reach user2",
+				)
 			}, integrationutil.ScaledTimeout(20*time.Second), integrationutil.SlowPoll, "Verifying user1 can reach user2")
 		}
 	}
@@ -1077,7 +1163,12 @@ func TestPolicyUpdateWhileRunningWithCLIInDatabase(t *testing.T) {
 
 		assert.Len(t, output.ACLs, 1)
 
-		if diff := cmp.Diff(p, *output, cmpopts.IgnoreUnexported(policyv2.Policy{}), cmpopts.EquateEmpty()); diff != "" {
+		if diff := cmp.Diff(
+			p,
+			*output,
+			cmpopts.IgnoreUnexported(policyv2.Policy{}),
+			cmpopts.EquateEmpty(),
+		); diff != "" {
 			ct.Errorf("unexpected policy(-want +got):\n%s", diff)
 		}
 	}, integrationutil.StatusReadyTimeout, 1*time.Second, "verifying that the new policy took place")
@@ -1092,7 +1183,12 @@ func TestPolicyUpdateWhileRunningWithCLIInDatabase(t *testing.T) {
 				url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 				t.Logf("url from %s to %s", client.Hostname(), url)
 
-				assertCurlDockerHostname(ct, client, url, "new policy did not get propagated to nodes")
+				assertCurlDockerHostname(
+					ct,
+					client,
+					url,
+					"new policy did not get propagated to nodes",
+				)
 			}
 		}
 
@@ -1114,14 +1210,18 @@ func TestPolicyUpdateWhileRunningWithCLIInDatabase(t *testing.T) {
 func TestACLAutogroupMember(t *testing.T) {
 	IntegrationSkip(t)
 
-	scenario := aclScenario(t,
+	scenario := aclScenario(
+		t,
 		&policyv2.Policy{
 			ACLs: []policyv2.ACL{
 				{
 					Action:  "accept",
 					Sources: []policyv2.Alias{new(policyv2.AutoGroupMember)},
 					Destinations: []policyv2.AliasWithPorts{
-						aliasWithPorts(new(policyv2.AutoGroupMember), tailcfg.PortRangeAny),
+						aliasWithPorts(
+							new(policyv2.AutoGroupMember),
+							tailcfg.PortRangeAny,
+						),
 					},
 				},
 			},
@@ -1146,7 +1246,12 @@ func TestACLAutogroupMember(t *testing.T) {
 			assert.NoError(c, err)
 
 			clientIsUntagged = status.Self.Tags == nil || status.Self.Tags.Len() == 0
-			assert.True(c, clientIsUntagged, "Expected client %s to be untagged for autogroup:member test", client.Hostname())
+			assert.True(
+				c,
+				clientIsUntagged,
+				"Expected client %s to be untagged for autogroup:member test",
+				client.Hostname(),
+			)
 		}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "Waiting for client %s to be untagged", client.Hostname())
 
 		if !clientIsUntagged {
@@ -1165,7 +1270,12 @@ func TestACLAutogroupMember(t *testing.T) {
 				assert.NoError(c, err)
 
 				peerIsUntagged = status.Self.Tags == nil || status.Self.Tags.Len() == 0
-				assert.True(c, peerIsUntagged, "Expected peer %s to be untagged for autogroup:member test", peer.Hostname())
+				assert.True(
+					c,
+					peerIsUntagged,
+					"Expected peer %s to be untagged for autogroup:member test",
+					peer.Hostname(),
+				)
 			}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "Waiting for peer %s to be untagged", peer.Hostname())
 
 			if !peerIsUntagged {
@@ -1179,7 +1289,12 @@ func TestACLAutogroupMember(t *testing.T) {
 			t.Logf("url from %s to %s", client.Hostname(), url)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "Verifying autogroup:member connectivity")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"Verifying autogroup:member connectivity",
+				)
 			}, integrationutil.ScaledTimeout(20*time.Second), integrationutil.SlowPoll, "Verifying autogroup:member connectivity")
 		}
 	}
@@ -1228,10 +1343,19 @@ func TestACLAutogroupTagged(t *testing.T) {
 		require.NoError(t, err)
 
 		// Create two pre-auth keys per user: one tagged, one untagged
-		taggedAuthKey, err := scenario.CreatePreAuthKeyWithTags(mustParseID(user.Id), true, false, []string{"tag:test"})
+		taggedAuthKey, err := scenario.CreatePreAuthKeyWithTags(
+			mustParseID(user.Id),
+			true,
+			false,
+			[]string{"tag:test"},
+		)
 		require.NoError(t, err)
 
-		untaggedAuthKey, err := scenario.CreatePreAuthKey(mustParseID(user.Id), true, false)
+		untaggedAuthKey, err := scenario.CreatePreAuthKey(
+			mustParseID(user.Id),
+			true,
+			false,
+		)
 		require.NoError(t, err)
 
 		// Create nodes with proper naming
@@ -1323,7 +1447,13 @@ func TestACLAutogroupTagged(t *testing.T) {
 
 			if status.Self.Tags != nil && status.Self.Tags.Len() > 0 {
 				// This is a tagged node
-				assert.Len(ct, status.Peers(), 1, "tagged node %s should see exactly 1 peer", hostname)
+				assert.Len(
+					ct,
+					status.Peers(),
+					1,
+					"tagged node %s should see exactly 1 peer",
+					hostname,
+				)
 
 				// Add to tagged list only once we've verified it
 				found := false
@@ -1340,7 +1470,12 @@ func TestACLAutogroupTagged(t *testing.T) {
 				}
 			} else {
 				// This is an untagged node
-				assert.Empty(ct, status.Peers(), "untagged node %s should see 0 peers", hostname)
+				assert.Empty(
+					ct,
+					status.Peers(),
+					"untagged node %s should see 0 peers",
+					hostname,
+				)
 
 				// Add to untagged list only once we've verified it
 				found := false
@@ -1368,8 +1503,18 @@ func TestACLAutogroupTagged(t *testing.T) {
 		assert.EventuallyWithT(t, func(c *assert.CollectT) {
 			status, err := client.Status()
 			assert.NoError(c, err)
-			assert.NotNil(c, status.Self.Tags, "tagged node %s should have tags", client.Hostname())
-			assert.Positive(c, status.Self.Tags.Len(), "tagged node %s should have at least one tag", client.Hostname())
+			assert.NotNil(
+				c,
+				status.Self.Tags,
+				"tagged node %s should have tags",
+				client.Hostname(),
+			)
+			assert.Positive(
+				c,
+				status.Self.Tags.Len(),
+				"tagged node %s should have at least one tag",
+				client.Hostname(),
+			)
 		}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "Waiting for tags to be applied to tagged nodes")
 	}
 
@@ -1380,7 +1525,13 @@ func TestACLAutogroupTagged(t *testing.T) {
 			assert.NoError(c, err)
 
 			if status.Self.Tags != nil {
-				assert.Equal(c, 0, status.Self.Tags.Len(), "untagged node %s should have no tags", client.Hostname())
+				assert.Equal(
+					c,
+					0,
+					status.Self.Tags.Len(),
+					"untagged node %s should have no tags",
+					client.Hostname(),
+				)
 			}
 		}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "Waiting to verify untagged nodes have no tags")
 	}
@@ -1397,10 +1548,19 @@ func TestACLAutogroupTagged(t *testing.T) {
 
 			url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 
-			t.Logf("Testing connection from tagged node %s to tagged node %s", client.Hostname(), peer.Hostname())
+			t.Logf(
+				"Testing connection from tagged node %s to tagged node %s",
+				client.Hostname(),
+				peer.Hostname(),
+			)
 
 			assert.EventuallyWithT(t, func(ct *assert.CollectT) {
-				assertCurlDockerHostname(ct, client, url, "tagged nodes should be able to communicate")
+				assertCurlDockerHostname(
+					ct,
+					client,
+					url,
+					"tagged nodes should be able to communicate",
+				)
 			}, integrationutil.ScaledTimeout(20*time.Second), integrationutil.SlowPoll, "tagged nodes should be able to communicate")
 		}
 	}
@@ -1414,7 +1574,11 @@ func TestACLAutogroupTagged(t *testing.T) {
 
 			url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 
-			t.Logf("Testing connection from untagged node %s to tagged node %s (should fail)", client.Hostname(), peer.Hostname())
+			t.Logf(
+				"Testing connection from untagged node %s to tagged node %s (should fail)",
+				client.Hostname(),
+				peer.Hostname(),
+			)
 
 			assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 				result, err := client.CurlFailFast(url)
@@ -1434,7 +1598,11 @@ func TestACLAutogroupTagged(t *testing.T) {
 
 			url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 
-			t.Logf("Testing connection from untagged node %s to untagged node %s (should fail)", client.Hostname(), peer.Hostname())
+			t.Logf(
+				"Testing connection from untagged node %s to untagged node %s (should fail)",
+				client.Hostname(),
+				peer.Hostname(),
+			)
 
 			assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 				result, err := client.CurlFailFast(url)
@@ -1452,7 +1620,11 @@ func TestACLAutogroupTagged(t *testing.T) {
 
 			url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 
-			t.Logf("Testing connection from tagged node %s to untagged node %s (should fail)", client.Hostname(), peer.Hostname())
+			t.Logf(
+				"Testing connection from tagged node %s to untagged node %s (should fail)",
+				client.Hostname(),
+				peer.Hostname(),
+			)
 
 			assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 				result, err := client.CurlFailFast(url)
@@ -1550,7 +1722,12 @@ func TestACLAutogroupSelf(t *testing.T) {
 	require.NoError(t, err)
 
 	// Create a tagged PreAuthKey for the router node (tags-as-identity model)
-	authKey, err := scenario.CreatePreAuthKeyWithTags(mustParseID(routerUser.Id), true, false, []string{"tag:router-node"})
+	authKey, err := scenario.CreatePreAuthKeyWithTags(
+		mustParseID(routerUser.Id),
+		true,
+		false,
+		[]string{"tag:router-node"},
+	)
 	require.NoError(t, err)
 
 	// Create router node (tags come from the PreAuthKey).
@@ -1593,7 +1770,8 @@ func TestACLAutogroupSelf(t *testing.T) {
 		status, err := client.Status()
 		require.NoError(t, err)
 
-		if status.Self != nil && (status.Self.Tags == nil || status.Self.Tags.Len() == 0) {
+		if status.Self != nil &&
+			(status.Self.Tags == nil || status.Self.Tags.Len() == 0) {
 			user1Regular = append(user1Regular, client)
 		}
 	}
@@ -1602,7 +1780,8 @@ func TestACLAutogroupSelf(t *testing.T) {
 		status, err := client.Status()
 		require.NoError(t, err)
 
-		if status.Self != nil && (status.Self.Tags == nil || status.Self.Tags.Len() == 0) {
+		if status.Self != nil &&
+			(status.Self.Tags == nil || status.Self.Tags.Len() == 0) {
 			user2Regular = append(user2Regular, client)
 		}
 	}
@@ -1616,16 +1795,38 @@ func TestACLAutogroupSelf(t *testing.T) {
 	// - Regular nodes (user1/user2): 1 same-user regular peer + 1 router-node = 2 peers
 	// - Router node: 2 user1 regular + 2 user2 regular = 4 peers
 	for _, client := range user1Regular {
-		err := client.WaitForPeers(2, integrationutil.PeerSyncTimeout(), integrationutil.PeerSyncRetryInterval())
-		require.NoError(t, err, "user1 regular device %s should see 2 peers (1 same-user peer + 1 router)", client.Hostname())
+		err := client.WaitForPeers(
+			2,
+			integrationutil.PeerSyncTimeout(),
+			integrationutil.PeerSyncRetryInterval(),
+		)
+		require.NoError(
+			t,
+			err,
+			"user1 regular device %s should see 2 peers (1 same-user peer + 1 router)",
+			client.Hostname(),
+		)
 	}
 
 	for _, client := range user2Regular {
-		err := client.WaitForPeers(2, integrationutil.PeerSyncTimeout(), integrationutil.PeerSyncRetryInterval())
-		require.NoError(t, err, "user2 regular device %s should see 2 peers (1 same-user peer + 1 router)", client.Hostname())
+		err := client.WaitForPeers(
+			2,
+			integrationutil.PeerSyncTimeout(),
+			integrationutil.PeerSyncRetryInterval(),
+		)
+		require.NoError(
+			t,
+			err,
+			"user2 regular device %s should see 2 peers (1 same-user peer + 1 router)",
+			client.Hostname(),
+		)
 	}
 
-	err = routerClient.WaitForPeers(4, integrationutil.PeerSyncTimeout(), integrationutil.PeerSyncRetryInterval())
+	err = routerClient.WaitForPeers(
+		4,
+		integrationutil.PeerSyncTimeout(),
+		integrationutil.PeerSyncRetryInterval(),
+	)
 	require.NoError(t, err, "router should see 4 peers (all group:home regular nodes)")
 
 	// Test that user1's regular devices can access each other
@@ -1642,7 +1843,12 @@ func TestACLAutogroupSelf(t *testing.T) {
 			t.Logf("url from %s (user1) to %s (user1)", client.Hostname(), fqdn)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "user1 device should reach other user1 device via autogroup:self")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"user1 device should reach other user1 device via autogroup:self",
+				)
 			}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "user1 device should reach other user1 device via autogroup:self")
 		}
 	}
@@ -1661,7 +1867,12 @@ func TestACLAutogroupSelf(t *testing.T) {
 			t.Logf("url from %s (user2) to %s (user2)", client.Hostname(), fqdn)
 
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
-				assertCurlDockerHostname(c, client, url, "user2 device should reach other user2 device via autogroup:self")
+				assertCurlDockerHostname(
+					c,
+					client,
+					url,
+					"user2 device should reach other user2 device via autogroup:self",
+				)
 			}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "user2 device should reach other user2 device via autogroup:self")
 		}
 	}
@@ -1672,12 +1883,20 @@ func TestACLAutogroupSelf(t *testing.T) {
 		require.NoError(t, err)
 
 		url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
-		t.Logf("url from %s (user1) to %s (router-node) - should SUCCEED", client.Hostname(), fqdn)
+		t.Logf(
+			"url from %s (user1) to %s (router-node) - should SUCCEED",
+			client.Hostname(),
+			fqdn,
+		)
 
 		assert.EventuallyWithT(t, func(c *assert.CollectT) {
 			result, err := client.Curl(url)
 			assert.NoError(c, err)
-			assert.NotEmpty(c, result, "user1 should be able to access router-node via group:home -> tag:router-node rule")
+			assert.NotEmpty(
+				c,
+				result,
+				"user1 should be able to access router-node via group:home -> tag:router-node rule",
+			)
 		}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "user1 device should reach router-node (proves autogroup:self doesn't interfere)")
 	}
 
@@ -1687,12 +1906,20 @@ func TestACLAutogroupSelf(t *testing.T) {
 		require.NoError(t, err)
 
 		url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
-		t.Logf("url from %s (user2) to %s (router-node) - should SUCCEED", client.Hostname(), fqdn)
+		t.Logf(
+			"url from %s (user2) to %s (router-node) - should SUCCEED",
+			client.Hostname(),
+			fqdn,
+		)
 
 		assert.EventuallyWithT(t, func(c *assert.CollectT) {
 			result, err := client.Curl(url)
 			assert.NoError(c, err)
-			assert.NotEmpty(c, result, "user2 should be able to access router-node via group:home -> tag:router-node rule")
+			assert.NotEmpty(
+				c,
+				result,
+				"user2 should be able to access router-node via group:home -> tag:router-node rule",
+			)
 		}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.FastPoll, "user2 device should reach router-node (proves autogroup:self doesn't interfere)")
 	}
 
@@ -1703,10 +1930,18 @@ func TestACLAutogroupSelf(t *testing.T) {
 			require.NoError(t, err)
 
 			url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
-			t.Logf("url from %s (user1) to %s (user2 regular) - should FAIL", client.Hostname(), fqdn)
+			t.Logf(
+				"url from %s (user1) to %s (user2 regular) - should FAIL",
+				client.Hostname(),
+				fqdn,
+			)
 
 			_, err = client.CurlFailFast(url)
-			require.Error(t, err, "connection from user1 to user2 regular device should fail")
+			require.Error(
+				t,
+				err,
+				"connection from user1 to user2 regular device should fail",
+			)
 		}
 	}
 
@@ -1716,10 +1951,18 @@ func TestACLAutogroupSelf(t *testing.T) {
 			require.NoError(t, err)
 
 			url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
-			t.Logf("url from %s (user2) to %s (user1 regular) - should FAIL", client.Hostname(), fqdn)
+			t.Logf(
+				"url from %s (user2) to %s (user1 regular) - should FAIL",
+				client.Hostname(),
+				fqdn,
+			)
 
 			_, err = client.CurlFailFast(url)
-			require.Error(t, err, "connection from user2 to user1 regular device should fail")
+			require.Error(
+				t,
+				err,
+				"connection from user2 to user1 regular device should fail",
+			)
 		}
 	}
 }
@@ -1816,10 +2059,18 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 		require.NoError(t, err)
 
 		// Wait for peer lists to sync with allow-all policy
-		t.Logf("Iteration %d: Phase 1 - Waiting for peer lists to sync with allow-all policy", iteration)
+		t.Logf(
+			"Iteration %d: Phase 1 - Waiting for peer lists to sync with allow-all policy",
+			iteration,
+		)
 
 		err = scenario.WaitForTailscaleSync()
-		require.NoError(t, err, "iteration %d: Phase 1 - failed to sync after allow-all policy", iteration)
+		require.NoError(
+			t,
+			err,
+			"iteration %d: Phase 1 - failed to sync after allow-all policy",
+			iteration,
+		)
 
 		// Test all-to-all connectivity after state is settled
 		t.Logf("Iteration %d: Phase 1 - Testing all-to-all connectivity", iteration)
@@ -1831,14 +2082,35 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 					}
 
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 					result, err := client.Curl(url)
-					assert.NoError(ct, err, "iteration %d: %s should reach %s with allow-all policy", iteration, client.Hostname(), fqdn)
-					assert.Len(ct, result, 13, "iteration %d: response from %s to %s should be valid", iteration, client.Hostname(), fqdn)
+					assert.NoError(
+						ct,
+						err,
+						"iteration %d: %s should reach %s with allow-all policy",
+						iteration,
+						client.Hostname(),
+						fqdn,
+					)
+					assert.Len(
+						ct,
+						result,
+						13,
+						"iteration %d: response from %s to %s should be valid",
+						iteration,
+						client.Hostname(),
+						fqdn,
+					)
 				}
 			}
 		}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "iteration %d: Phase 1 - all connectivity tests with allow-all policy", iteration)
@@ -1852,23 +2124,39 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 		require.NoError(t, err)
 
 		// Wait for peer lists to sync with autogroup:self - ensures cross-user peers are removed
-		t.Logf("Iteration %d: Phase 2 - Waiting for peer lists to sync with autogroup:self", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2 - Waiting for peer lists to sync with autogroup:self",
+			iteration,
+		)
 
 		err = scenario.WaitForTailscaleSyncPerUser(
 			integrationutil.PolicyPropagationTimeout,
 			integrationutil.SlowPoll,
 		)
-		require.NoError(t, err, "iteration %d: Phase 2 - failed to sync after autogroup:self policy", iteration)
+		require.NoError(
+			t,
+			err,
+			"iteration %d: Phase 2 - failed to sync after autogroup:self policy",
+			iteration,
+		)
 
 		// Gate on each client's wgengine having applied the new
 		// PacketFilter before asserting reachability. WaitForTailscale
 		// SyncPerUser only checks peer-count parity, which trips
 		// before the filter rules have actually replaced the
 		// allow-all rules.
-		waitForClientFilterChange(t, allClients, preFilters, integrationutil.PolicyPropagationTimeout)
+		waitForClientFilterChange(
+			t,
+			allClients,
+			preFilters,
+			integrationutil.PolicyPropagationTimeout,
+		)
 
 		// Test ALL connectivity (positive and negative) in one block after state is settled
-		t.Logf("Iteration %d: Phase 2 - Testing all connectivity with autogroup:self", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2 - Testing all connectivity with autogroup:self",
+			iteration,
+		)
 		assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 			// Positive: user1 can access user1's nodes
 			for _, client := range user1Clients {
@@ -1878,14 +2166,35 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 					}
 
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for user1 peer %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for user1 peer %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 					result, err := client.Curl(url)
-					assert.NoError(ct, err, "iteration %d: user1 node %s should reach user1 node %s", iteration, client.Hostname(), peer.Hostname())
-					assert.Len(ct, result, 13, "iteration %d: response from %s to %s should be valid", iteration, client.Hostname(), peer.Hostname())
+					assert.NoError(
+						ct,
+						err,
+						"iteration %d: user1 node %s should reach user1 node %s",
+						iteration,
+						client.Hostname(),
+						peer.Hostname(),
+					)
+					assert.Len(
+						ct,
+						result,
+						13,
+						"iteration %d: response from %s to %s should be valid",
+						iteration,
+						client.Hostname(),
+						peer.Hostname(),
+					)
 				}
 			}
 
@@ -1897,14 +2206,35 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 					}
 
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for user2 peer %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for user2 peer %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 					result, err := client.Curl(url)
-					assert.NoError(ct, err, "iteration %d: user2 %s should reach user2's node %s", iteration, client.Hostname(), fqdn)
-					assert.Len(ct, result, 13, "iteration %d: response from %s to %s should be valid", iteration, client.Hostname(), fqdn)
+					assert.NoError(
+						ct,
+						err,
+						"iteration %d: user2 %s should reach user2's node %s",
+						iteration,
+						client.Hostname(),
+						fqdn,
+					)
+					assert.Len(
+						ct,
+						result,
+						13,
+						"iteration %d: response from %s to %s should be valid",
+						iteration,
+						client.Hostname(),
+						fqdn,
+					)
 				}
 			}
 
@@ -1912,12 +2242,28 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 			for _, client := range user1Clients {
 				for _, peer := range user2Clients {
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for user2 peer %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for user2 peer %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
-					assertCurlFailWithCollect(ct, client, url, fmt.Sprintf("iteration %d: user1 %s should NOT reach user2 %s", iteration, client.Hostname(), fqdn))
+					assertCurlFailWithCollect(
+						ct,
+						client,
+						url,
+						fmt.Sprintf(
+							"iteration %d: user1 %s should NOT reach user2 %s",
+							iteration,
+							client.Hostname(),
+							fqdn,
+						),
+					)
 				}
 			}
 
@@ -1925,46 +2271,98 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 			for _, client := range user2Clients {
 				for _, peer := range user1Clients {
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for user1 peer %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for user1 peer %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
-					assertCurlFailWithCollect(ct, client, url, fmt.Sprintf("iteration %d: user2 %s should NOT reach user1 %s", iteration, client.Hostname(), peer.Hostname()))
+					assertCurlFailWithCollect(
+						ct,
+						client,
+						url,
+						fmt.Sprintf(
+							"iteration %d: user2 %s should NOT reach user1 %s",
+							iteration,
+							client.Hostname(),
+							peer.Hostname(),
+						),
+					)
 				}
 			}
 		}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "iteration %d: Phase 2 - all connectivity tests with autogroup:self", iteration)
 
 		// Phase 2b: Add a new node to user1 and validate policy propagation
-		t.Logf("Iteration %d: Phase 2b - Adding new node to user1 during autogroup:self policy", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2b - Adding new node to user1 during autogroup:self policy",
+			iteration,
+		)
 
 		// Add a new node with the same options as the initial setup
 		// Get the network to use (scenario uses first network in list)
 		networks := scenario.Networks()
 		require.NotEmpty(t, networks, "scenario should have at least one network")
 
-		newClient := scenario.MustAddAndLoginClient(t, "user1", "all", headscale,
+		newClient := scenario.MustAddAndLoginClient(
+			t,
+			"user1",
+			"all",
+			headscale,
 			tsic.WithNetfilter("off"),
 			tsic.WithPackages("curl"),
 			tsic.WithWebserver(80),
 			tsic.WithDockerWorkdir("/"),
 			tsic.WithNetwork(networks[0]),
 		)
-		t.Logf("Iteration %d: Phase 2b - Added and logged in new node %s", iteration, newClient.Hostname())
+		t.Logf(
+			"Iteration %d: Phase 2b - Added and logged in new node %s",
+			iteration,
+			newClient.Hostname(),
+		)
 
 		// Wait for peer lists to sync after new node addition (now 3 user1 nodes, still autogroup:self)
-		t.Logf("Iteration %d: Phase 2b - Waiting for peer lists to sync after new node addition", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2b - Waiting for peer lists to sync after new node addition",
+			iteration,
+		)
 
-		err = scenario.WaitForTailscaleSyncPerUser(integrationutil.ScaledTimeout(60*time.Second), 500*time.Millisecond)
-		require.NoError(t, err, "iteration %d: Phase 2b - failed to sync after new node addition", iteration)
+		err = scenario.WaitForTailscaleSyncPerUser(
+			integrationutil.ScaledTimeout(60*time.Second),
+			500*time.Millisecond,
+		)
+		require.NoError(
+			t,
+			err,
+			"iteration %d: Phase 2b - failed to sync after new node addition",
+			iteration,
+		)
 
 		// Test ALL connectivity (positive and negative) in one block after state is settled
-		t.Logf("Iteration %d: Phase 2b - Testing all connectivity after new node addition", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2b - Testing all connectivity after new node addition",
+			iteration,
+		)
 		assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 			// Re-fetch client list to ensure latest state
 			user1ClientsWithNew, err := scenario.ListTailscaleClients("user1")
-			assert.NoError(ct, err, "iteration %d: failed to list user1 clients", iteration)
-			assert.Len(ct, user1ClientsWithNew, 3, "iteration %d: user1 should have 3 nodes", iteration)
+			assert.NoError(
+				ct,
+				err,
+				"iteration %d: failed to list user1 clients",
+				iteration,
+			)
+			assert.Len(
+				ct,
+				user1ClientsWithNew,
+				3,
+				"iteration %d: user1 should have 3 nodes",
+				iteration,
+			)
 
 			// Positive: all user1 nodes can access each other
 			for _, client := range user1ClientsWithNew {
@@ -1974,14 +2372,35 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 					}
 
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for peer %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for peer %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 					result, err := client.Curl(url)
-					assert.NoError(ct, err, "iteration %d: user1 node %s should reach user1 node %s", iteration, client.Hostname(), peer.Hostname())
-					assert.Len(ct, result, 13, "iteration %d: response from %s to %s should be valid", iteration, client.Hostname(), peer.Hostname())
+					assert.NoError(
+						ct,
+						err,
+						"iteration %d: user1 node %s should reach user1 node %s",
+						iteration,
+						client.Hostname(),
+						peer.Hostname(),
+					)
+					assert.Len(
+						ct,
+						result,
+						13,
+						"iteration %d: response from %s to %s should be valid",
+						iteration,
+						client.Hostname(),
+						peer.Hostname(),
+					)
 				}
 			}
 
@@ -1989,18 +2408,37 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 			for _, client := range user1ClientsWithNew {
 				for _, peer := range user2Clients {
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for user2 peer %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for user2 peer %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
-					assertCurlFailWithCollect(ct, client, url, fmt.Sprintf("iteration %d: user1 %s should NOT reach user2 %s", iteration, client.Hostname(), peer.Hostname()))
+					assertCurlFailWithCollect(
+						ct,
+						client,
+						url,
+						fmt.Sprintf(
+							"iteration %d: user1 %s should NOT reach user2 %s",
+							iteration,
+							client.Hostname(),
+							peer.Hostname(),
+						),
+					)
 				}
 			}
 		}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "iteration %d: Phase 2b - all connectivity tests after new node addition", iteration)
 
 		// Delete the newly added node before Phase 3
-		t.Logf("Iteration %d: Phase 2b - Deleting the newly added node from user1", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2b - Deleting the newly added node from user1",
+			iteration,
+		)
 
 		// Get the node list and find the newest node (highest ID)
 		var (
@@ -2024,53 +2462,108 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 		}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.SlowPoll, "iteration %d: Phase 2b - listing nodes before deletion", iteration)
 
 		// Delete the node via headscale helper
-		t.Logf("Iteration %d: Phase 2b - Deleting node ID %d from headscale", iteration, nodeToDeleteID)
+		t.Logf(
+			"Iteration %d: Phase 2b - Deleting node ID %d from headscale",
+			iteration,
+			nodeToDeleteID,
+		)
 		err = headscale.DeleteNode(nodeToDeleteID)
-		require.NoError(t, err, "iteration %d: failed to delete node %d", iteration, nodeToDeleteID)
+		require.NoError(
+			t,
+			err,
+			"iteration %d: failed to delete node %d",
+			iteration,
+			nodeToDeleteID,
+		)
 
 		// Remove the deleted client from the scenario's user.Clients map
 		// This is necessary for WaitForTailscaleSyncPerUser to calculate correct peer counts
-		t.Logf("Iteration %d: Phase 2b - Removing deleted client from scenario", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2b - Removing deleted client from scenario",
+			iteration,
+		)
 
 		for clientName, client := range scenario.users["user1"].Clients {
 			if client.Hostname() == nodeToDeleteName {
 				delete(scenario.users["user1"].Clients, clientName)
-				t.Logf("Iteration %d: Phase 2b - Removed client %s (node ID %d) from scenario", iteration, clientName, nodeToDeleteID)
+				t.Logf(
+					"Iteration %d: Phase 2b - Removed client %s (node ID %d) from scenario",
+					iteration,
+					clientName,
+					nodeToDeleteID,
+				)
 
 				break
 			}
 		}
 
 		// Verify the node has been deleted
-		t.Logf("Iteration %d: Phase 2b - Verifying node deletion (expecting 2 user1 nodes)", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2b - Verifying node deletion (expecting 2 user1 nodes)",
+			iteration,
+		)
 		assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 			nodeListAfter, err := headscale.ListNodes("user1")
 			assert.NoError(ct, err, "failed to list nodes after deletion")
-			assert.Len(ct, nodeListAfter, 2, "iteration %d: should have 2 user1 nodes after deletion, got %d", iteration, len(nodeListAfter))
+			assert.Len(
+				ct,
+				nodeListAfter,
+				2,
+				"iteration %d: should have 2 user1 nodes after deletion, got %d",
+				iteration,
+				len(nodeListAfter),
+			)
 		}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.SlowPoll, "iteration %d: Phase 2b - node should be deleted", iteration)
 
 		// Wait for sync after deletion to ensure peer counts are correct
 		// Use WaitForTailscaleSyncPerUser because autogroup:self is still active,
 		// so nodes only see same-user peers, not all nodes
-		t.Logf("Iteration %d: Phase 2b - Waiting for sync after node deletion (with autogroup:self)", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2b - Waiting for sync after node deletion (with autogroup:self)",
+			iteration,
+		)
 
-		err = scenario.WaitForTailscaleSyncPerUser(integrationutil.ScaledTimeout(60*time.Second), 500*time.Millisecond)
-		require.NoError(t, err, "iteration %d: failed to sync after node deletion", iteration)
+		err = scenario.WaitForTailscaleSyncPerUser(
+			integrationutil.ScaledTimeout(60*time.Second),
+			500*time.Millisecond,
+		)
+		require.NoError(
+			t,
+			err,
+			"iteration %d: failed to sync after node deletion",
+			iteration,
+		)
 
 		// Refresh client lists after deletion to ensure we don't reference the deleted node
 		user1Clients, err = scenario.ListTailscaleClients("user1")
-		require.NoError(t, err, "iteration %d: failed to refresh user1 client list after deletion", iteration)
+		require.NoError(
+			t,
+			err,
+			"iteration %d: failed to refresh user1 client list after deletion",
+			iteration,
+		)
 		user2Clients, err = scenario.ListTailscaleClients("user2")
-		require.NoError(t, err, "iteration %d: failed to refresh user2 client list after deletion", iteration)
+		require.NoError(
+			t,
+			err,
+			"iteration %d: failed to refresh user2 client list after deletion",
+			iteration,
+		)
 		// Create NEW slice instead of appending to old allClients which still has deleted client
 		allClients = make([]TailscaleClient, 0, len(user1Clients)+len(user2Clients))
 		allClients = append(allClients, user1Clients...)
 		allClients = append(allClients, user2Clients...)
 
-		t.Logf("Iteration %d: Phase 2b completed - New node added, validated, and removed successfully", iteration)
+		t.Logf(
+			"Iteration %d: Phase 2b completed - New node added, validated, and removed successfully",
+			iteration,
+		)
 
 		// Phase 3: User1 can access user2 but not reverse
-		t.Logf("Iteration %d: Phase 3 - Setting user1->user2 directional policy", iteration)
+		t.Logf(
+			"Iteration %d: Phase 3 - Setting user1->user2 directional policy",
+			iteration,
+		)
 
 		err = headscale.SetPolicy(user1ToUser2Policy)
 		require.NoError(t, err)
@@ -2080,20 +2573,44 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 		// The [assert.EventuallyWithT] block below will handle waiting for policy propagation.
 
 		// Test ALL connectivity (positive and negative) in one block after policy settles
-		t.Logf("Iteration %d: Phase 3 - Testing all connectivity with directional policy", iteration)
+		t.Logf(
+			"Iteration %d: Phase 3 - Testing all connectivity with directional policy",
+			iteration,
+		)
 		assert.EventuallyWithT(t, func(ct *assert.CollectT) {
 			// Positive: user1 can access user2's nodes
 			for _, client := range user1Clients {
 				for _, peer := range user2Clients {
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for user2 peer %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for user2 peer %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
 					result, err := client.Curl(url)
-					assert.NoError(ct, err, "iteration %d: user1 node %s should reach user2 node %s", iteration, client.Hostname(), peer.Hostname())
-					assert.Len(ct, result, 13, "iteration %d: response from %s to %s should be valid", iteration, client.Hostname(), peer.Hostname())
+					assert.NoError(
+						ct,
+						err,
+						"iteration %d: user1 node %s should reach user2 node %s",
+						iteration,
+						client.Hostname(),
+						peer.Hostname(),
+					)
+					assert.Len(
+						ct,
+						result,
+						13,
+						"iteration %d: response from %s to %s should be valid",
+						iteration,
+						client.Hostname(),
+						peer.Hostname(),
+					)
 				}
 			}
 
@@ -2101,20 +2618,41 @@ func TestACLPolicyPropagationOverTime(t *testing.T) {
 			for _, client := range user2Clients {
 				for _, peer := range user1Clients {
 					fqdn, err := peer.FQDN()
-					if !assert.NoError(ct, err, "iteration %d: failed to get FQDN for user1 peer %s", iteration, peer.Hostname()) {
+					if !assert.NoError(
+						ct,
+						err,
+						"iteration %d: failed to get FQDN for user1 peer %s",
+						iteration,
+						peer.Hostname(),
+					) {
 						continue
 					}
 
 					url := fmt.Sprintf("http://%s/etc/hostname", fqdn)
-					assertCurlFailWithCollect(ct, client, url, fmt.Sprintf("iteration %d: user2 %s should NOT reach user1 %s", iteration, client.Hostname(), peer.Hostname()))
+					assertCurlFailWithCollect(
+						ct,
+						client,
+						url,
+						fmt.Sprintf(
+							"iteration %d: user2 %s should NOT reach user1 %s",
+							iteration,
+							client.Hostname(),
+							peer.Hostname(),
+						),
+					)
 				}
 			}
 		}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "iteration %d: Phase 3 - all connectivity tests with directional policy", iteration)
 
-		t.Logf("=== Iteration %d/5 completed successfully - All 3 phases passed ===", iteration)
+		t.Logf(
+			"=== Iteration %d/5 completed successfully - All 3 phases passed ===",
+			iteration,
+		)
 	}
 
-	t.Log("All 5 iterations completed successfully - ACL propagation is working correctly")
+	t.Log(
+		"All 5 iterations completed successfully - ACL propagation is working correctly",
+	)
 }
 
 // TestACLTagPropagation validates that tag changes propagate immediately
@@ -2247,7 +2785,12 @@ func TestACLTagPropagation(t *testing.T) {
 
 				// Create user1's node WITH tag:shared via PreAuthKey
 				taggedKey, err := scenario.CreatePreAuthKeyWithTags(
-					mustParseID(userMap["user1"].Id), false, false, []string{"tag:shared"},
+					mustParseID(
+						userMap["user1"].Id,
+					),
+					false,
+					false,
+					[]string{"tag:shared"},
 				)
 				require.NoError(t, err)
 
@@ -2264,7 +2807,11 @@ func TestACLTagPropagation(t *testing.T) {
 				require.NoError(t, err)
 
 				// Create user2's node (untagged)
-				untaggedKey, err := scenario.CreatePreAuthKey(mustParseID(userMap["user2"].Id), false, false)
+				untaggedKey, err := scenario.CreatePreAuthKey(
+					mustParseID(userMap["user2"].Id),
+					false,
+					false,
+				)
 				require.NoError(t, err)
 
 				user2Node, err := scenario.CreateTailscaleNode(
@@ -2286,7 +2833,10 @@ func TestACLTagPropagation(t *testing.T) {
 				allNodes, err := headscale.ListNodes()
 				require.NoError(t, err)
 
-				tagged := findNode(allNodes, func(n *clientv0.Node) bool { return len(integrationutil.OwnerTags(n.Owner)) > 0 })
+				tagged := findNode(
+					allNodes,
+					func(n *clientv0.Node) bool { return len(integrationutil.OwnerTags(n.Owner)) > 0 },
+				)
 				require.NotNil(t, tagged, "expected a tagged node")
 
 				return user2Node, user1Node, mustParseID(tagged.Id)
@@ -2340,7 +2890,12 @@ func TestACLTagPropagation(t *testing.T) {
 
 				// Create user1's node with tag:team-a (user2 has NO ACL for this)
 				taggedKey, err := scenario.CreatePreAuthKeyWithTags(
-					mustParseID(userMap["user1"].Id), false, false, []string{"tag:team-a"},
+					mustParseID(
+						userMap["user1"].Id,
+					),
+					false,
+					false,
+					[]string{"tag:team-a"},
 				)
 				require.NoError(t, err)
 
@@ -2357,7 +2912,11 @@ func TestACLTagPropagation(t *testing.T) {
 				require.NoError(t, err)
 
 				// Create user2's node
-				untaggedKey, err := scenario.CreatePreAuthKey(mustParseID(userMap["user2"].Id), false, false)
+				untaggedKey, err := scenario.CreatePreAuthKey(
+					mustParseID(userMap["user2"].Id),
+					false,
+					false,
+				)
 				require.NoError(t, err)
 
 				user2Node, err := scenario.CreateTailscaleNode(
@@ -2379,7 +2938,10 @@ func TestACLTagPropagation(t *testing.T) {
 				allNodes, err := headscale.ListNodes()
 				require.NoError(t, err)
 
-				tagged := findNode(allNodes, func(n *clientv0.Node) bool { return len(integrationutil.OwnerTags(n.Owner)) > 0 })
+				tagged := findNode(
+					allNodes,
+					func(n *clientv0.Node) bool { return len(integrationutil.OwnerTags(n.Owner)) > 0 },
+				)
 				require.NotNil(t, tagged, "expected a tagged node")
 
 				return user2Node, user1Node, mustParseID(tagged.Id)
@@ -2433,7 +2995,12 @@ func TestACLTagPropagation(t *testing.T) {
 
 				// Create user1's node with BOTH tags
 				taggedKey, err := scenario.CreatePreAuthKeyWithTags(
-					mustParseID(userMap["user1"].Id), false, false, []string{"tag:web", "tag:internal"},
+					mustParseID(
+						userMap["user1"].Id,
+					),
+					false,
+					false,
+					[]string{"tag:web", "tag:internal"},
 				)
 				require.NoError(t, err)
 
@@ -2450,7 +3017,11 @@ func TestACLTagPropagation(t *testing.T) {
 				require.NoError(t, err)
 
 				// Create user2's node
-				untaggedKey, err := scenario.CreatePreAuthKey(mustParseID(userMap["user2"].Id), false, false)
+				untaggedKey, err := scenario.CreatePreAuthKey(
+					mustParseID(userMap["user2"].Id),
+					false,
+					false,
+				)
 				require.NoError(t, err)
 
 				user2Node, err := scenario.CreateTailscaleNode(
@@ -2472,7 +3043,10 @@ func TestACLTagPropagation(t *testing.T) {
 				allNodes, err := headscale.ListNodes()
 				require.NoError(t, err)
 
-				tagged := findNode(allNodes, func(n *clientv0.Node) bool { return len(integrationutil.OwnerTags(n.Owner)) > 0 })
+				tagged := findNode(
+					allNodes,
+					func(n *clientv0.Node) bool { return len(integrationutil.OwnerTags(n.Owner)) > 0 },
+				)
 				require.NotNil(t, tagged, "expected a tagged node")
 
 				return user2Node, user1Node, mustParseID(tagged.Id)
@@ -2565,17 +3139,33 @@ func TestACLTagPropagation(t *testing.T) {
 			targetURL := fmt.Sprintf("http://%s/etc/hostname", targetFQDN)
 
 			// Step 1: Verify initial access state
-			t.Logf("Step 1: Verifying initial access (expect success=%v)", tt.initialAccess)
+			t.Logf(
+				"Step 1: Verifying initial access (expect success=%v)",
+				tt.initialAccess,
+			)
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				if tt.initialAccess {
-					assertCurlSuccessWithCollect(c, sourceClient, targetURL, "initial access should succeed")
+					assertCurlSuccessWithCollect(
+						c,
+						sourceClient,
+						targetURL,
+						"initial access should succeed",
+					)
 				} else {
-					assertCurlFailWithCollect(c, sourceClient, targetURL, "initial access should fail")
+					assertCurlFailWithCollect(
+						c,
+						sourceClient,
+						targetURL,
+						"initial access should fail",
+					)
 				}
 			}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "verifying initial access state")
 
 			// Step 1b: Verify initial NetMap visibility
-			t.Logf("Step 1b: Verifying initial NetMap visibility (expect visible=%v)", tt.initialAccess)
+			t.Logf(
+				"Step 1b: Verifying initial NetMap visibility (expect visible=%v)",
+				tt.initialAccess,
+			)
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				status, err := sourceClient.Status()
 				assert.NoError(c, err)
@@ -2593,7 +3183,11 @@ func TestACLTagPropagation(t *testing.T) {
 				if tt.initialAccess {
 					assert.True(c, found, "Target should be visible in NetMap initially")
 				} else {
-					assert.False(c, found, "Target should NOT be visible in NetMap initially")
+					assert.False(
+						c,
+						found,
+						"Target should NOT be visible in NetMap initially",
+					)
 				}
 			}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "verifying initial NetMap visibility")
 
@@ -2607,11 +3201,19 @@ func TestACLTagPropagation(t *testing.T) {
 				allNodes, err := headscale.ListNodes()
 				assert.NoError(c, err)
 
-				node := findNode(allNodes, func(n *clientv0.Node) bool { return mustParseID(n.Id) == targetNodeID })
+				node := findNode(
+					allNodes,
+					func(n *clientv0.Node) bool { return mustParseID(n.Id) == targetNodeID },
+				)
 				assert.NotNil(c, node, "Node should still exist")
 
 				if node != nil {
-					assert.ElementsMatch(c, tt.tagChange, integrationutil.OwnerTags(node.Owner), "Tags should be updated")
+					assert.ElementsMatch(
+						c,
+						tt.tagChange,
+						integrationutil.OwnerTags(node.Owner),
+						"Tags should be updated",
+					)
 				}
 			}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.SlowPoll, "verifying tag change applied")
 
@@ -2621,7 +3223,10 @@ func TestACLTagPropagation(t *testing.T) {
 			// batcher delay → [tailcfg.MapResponse] → noise transport → client processing)
 			// can take over 120s on congested CI runners, so use a generous
 			// base timeout.
-			t.Logf("Step 3: Verifying final NetMap visibility (expect visible=%v)", tt.finalAccess)
+			t.Logf(
+				"Step 3: Verifying final NetMap visibility (expect visible=%v)",
+				tt.finalAccess,
+			)
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				status, err := sourceClient.Status()
 				assert.NoError(c, err)
@@ -2637,9 +3242,17 @@ func TestACLTagPropagation(t *testing.T) {
 				}
 
 				if tt.finalAccess {
-					assert.True(c, found, "Target should be visible in NetMap after tag change")
+					assert.True(
+						c,
+						found,
+						"Target should be visible in NetMap after tag change",
+					)
 				} else {
-					assert.False(c, found, "Target should NOT be visible in NetMap after tag change")
+					assert.False(
+						c,
+						found,
+						"Target should NOT be visible in NetMap after tag change",
+					)
 				}
 			}, integrationutil.HASlowConvergeTimeout, integrationutil.SlowPoll, "verifying NetMap visibility propagated after tag change")
 
@@ -2648,12 +3261,25 @@ func TestACLTagPropagation(t *testing.T) {
 			// WireGuard handshake and tunnel establishment can take significant
 			// time on congested CI runners, so use the same generous base
 			// timeout as Step 3.
-			t.Logf("Step 4: Verifying final access after tag change (expect success=%v)", tt.finalAccess)
+			t.Logf(
+				"Step 4: Verifying final access after tag change (expect success=%v)",
+				tt.finalAccess,
+			)
 			assert.EventuallyWithT(t, func(c *assert.CollectT) {
 				if tt.finalAccess {
-					assertCurlSuccessWithCollect(c, sourceClient, targetURL, "final access should succeed after tag change")
+					assertCurlSuccessWithCollect(
+						c,
+						sourceClient,
+						targetURL,
+						"final access should succeed after tag change",
+					)
 				} else {
-					assertCurlFailWithCollect(c, sourceClient, targetURL, "final access should fail after tag change")
+					assertCurlFailWithCollect(
+						c,
+						sourceClient,
+						targetURL,
+						"final access should fail after tag change",
+					)
 				}
 			}, integrationutil.HASlowConvergeTimeout, integrationutil.SlowPoll, "verifying access propagated after tag change")
 
@@ -2688,7 +3314,10 @@ func TestACLTagPropagationPortSpecific(t *testing.T) {
 				Action:  "accept",
 				Sources: []policyv2.Alias{usernamep("user2@")},
 				Destinations: []policyv2.AliasWithPorts{
-					aliasWithPorts(tagp("tag:webserver"), tailcfg.PortRange{First: 80, Last: 80}),
+					aliasWithPorts(
+						tagp("tag:webserver"),
+						tailcfg.PortRange{First: 80, Last: 80},
+					),
 				},
 			},
 			// user2 can access tag:sshonly on port 22 only
@@ -2696,7 +3325,10 @@ func TestACLTagPropagationPortSpecific(t *testing.T) {
 				Action:  "accept",
 				Sources: []policyv2.Alias{usernamep("user2@")},
 				Destinations: []policyv2.AliasWithPorts{
-					aliasWithPorts(tagp("tag:sshonly"), tailcfg.PortRange{First: 22, Last: 22}),
+					aliasWithPorts(
+						tagp("tag:sshonly"),
+						tailcfg.PortRange{First: 22, Last: 22},
+					),
 				},
 			},
 			// Allow ICMP for ping tests
@@ -2750,7 +3382,10 @@ func TestACLTagPropagationPortSpecific(t *testing.T) {
 
 	// Create user1's node WITH tag:webserver
 	taggedKey, err := scenario.CreatePreAuthKeyWithTags(
-		mustParseID(userMap["user1"].Id), false, false, []string{"tag:webserver"},
+		mustParseID(userMap["user1"].Id),
+		false,
+		false,
+		[]string{"tag:webserver"},
 	)
 	require.NoError(t, err)
 
@@ -2768,7 +3403,11 @@ func TestACLTagPropagationPortSpecific(t *testing.T) {
 	require.NoError(t, err)
 
 	// Create user2's node
-	untaggedKey, err := scenario.CreatePreAuthKey(mustParseID(userMap["user2"].Id), false, false)
+	untaggedKey, err := scenario.CreatePreAuthKey(
+		mustParseID(userMap["user2"].Id),
+		false,
+		false,
+	)
 	require.NoError(t, err)
 
 	user2Node, err := scenario.CreateTailscaleNode(
@@ -2790,7 +3429,10 @@ func TestACLTagPropagationPortSpecific(t *testing.T) {
 	allNodes, err := headscale.ListNodes()
 	require.NoError(t, err)
 
-	tagged := findNode(allNodes, func(n *clientv0.Node) bool { return len(integrationutil.OwnerTags(n.Owner)) > 0 })
+	tagged := findNode(
+		allNodes,
+		func(n *clientv0.Node) bool { return len(integrationutil.OwnerTags(n.Owner)) > 0 },
+	)
 	require.NotNil(t, tagged, "expected a tagged node")
 
 	targetNodeID := mustParseID(tagged.Id)
@@ -2803,7 +3445,12 @@ func TestACLTagPropagationPortSpecific(t *testing.T) {
 	// Step 1: Verify initial state - HTTP on port 80 should work with tag:webserver
 	t.Log("Step 1: Verifying HTTP access with tag:webserver (should succeed)")
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		assertCurlSuccessWithCollect(c, user2Node, targetURL, "HTTP should work with tag:webserver")
+		assertCurlSuccessWithCollect(
+			c,
+			user2Node,
+			targetURL,
+			"HTTP should work with tag:webserver",
+		)
 	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "initial HTTP access with tag:webserver")
 
 	// Step 2: Change tag from webserver to sshonly
@@ -2819,11 +3466,19 @@ func TestACLTagPropagationPortSpecific(t *testing.T) {
 		allNodes, err := headscale.ListNodes()
 		assert.NoError(c, err) //nolint:testifylint // CollectT requires assert
 
-		node := findNode(allNodes, func(n *clientv0.Node) bool { return mustParseID(n.Id) == targetNodeID })
+		node := findNode(
+			allNodes,
+			func(n *clientv0.Node) bool { return mustParseID(n.Id) == targetNodeID },
+		)
 		assert.NotNil(c, node, "Node should still exist")
 
 		if node != nil {
-			assert.ElementsMatch(c, []string{"tag:sshonly"}, integrationutil.OwnerTags(node.Owner), "Tags should be updated to sshonly")
+			assert.ElementsMatch(
+				c,
+				[]string{"tag:sshonly"},
+				integrationutil.OwnerTags(node.Owner),
+				"Tags should be updated to sshonly",
+			)
 		}
 	}, integrationutil.ScaledTimeout(10*time.Second), integrationutil.SlowPoll, "verifying tag change applied")
 
@@ -2843,16 +3498,27 @@ func TestACLTagPropagationPortSpecific(t *testing.T) {
 			}
 		}
 
-		assert.True(c, found, "Peer should still be visible with tag:sshonly (port 22 access)")
+		assert.True(
+			c,
+			found,
+			"Peer should still be visible with tag:sshonly (port 22 access)",
+		)
 	}, integrationutil.HAConvergeTimeout, integrationutil.SlowPoll, "peer visibility after tag change")
 
 	// Step 4: Verify HTTP on port 80 now fails (tag:sshonly only allows port 22).
 	// Port-specific filter changes are harder than peer removal because
 	// the WireGuard tunnel stays up and both endpoints must process
 	// the new [tailcfg.PacketFilter] from the [tailcfg.MapResponse].
-	t.Log("Step 4: Verifying HTTP access is now blocked (tag:sshonly only allows port 22)")
+	t.Log(
+		"Step 4: Verifying HTTP access is now blocked (tag:sshonly only allows port 22)",
+	)
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
-		assertCurlFailWithCollect(c, user2Node, targetURL, "HTTP should fail with tag:sshonly (only port 22 allowed)")
+		assertCurlFailWithCollect(
+			c,
+			user2Node,
+			targetURL,
+			"HTTP should fail with tag:sshonly (only port 22 allowed)",
+		)
 	}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "HTTP blocked after tag change to sshonly")
 
 	t.Log("Test PASSED: Port-specific ACL changes propagated correctly")
@@ -2941,20 +3607,26 @@ func TestACLGroupWithUnknownUser(t *testing.T) {
 	// Test that user1 can reach user2 (valid users should be able to communicate)
 	// This is the key assertion for issue #2967: valid users should work
 	// even if the group contains references to non-existent users.
-	t.Log("Testing connectivity: user1 -> user2 (should succeed despite unknown user in group)")
+	t.Log(
+		"Testing connectivity: user1 -> user2 (should succeed despite unknown user in group)",
+	)
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user2FQDN)
 		assertCurlDockerHostname(c, user1, url, "user1 should be able to reach user2")
 	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "user1 should reach user2")
 
 	// Test that user2 can reach user1 (bidirectional)
-	t.Log("Testing connectivity: user2 -> user1 (should succeed despite unknown user in group)")
+	t.Log(
+		"Testing connectivity: user2 -> user1 (should succeed despite unknown user in group)",
+	)
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user1FQDN)
 		assertCurlDockerHostname(c, user2, url, "user2 should be able to reach user1")
 	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "user2 should reach user1")
 
-	t.Log("Test PASSED: Valid users can communicate despite unknown user reference in group")
+	t.Log(
+		"Test PASSED: Valid users can communicate despite unknown user reference in group",
+	)
 }
 
 // TestACLGroupAfterUserDeletion tests issue #2967 scenario where a user
@@ -3008,7 +3680,8 @@ func TestACLGroupAfterUserDeletion(t *testing.T) {
 		},
 		hsic.WithACLPolicy(policy),
 		hsic.WithTestName("acl-deleted-user"),
-		hsic.WithPolicyMode(types.PolicyModeDB), // Use DB mode so policy persists after user deletion
+		// Use DB mode so policy persists after user deletion
+		hsic.WithPolicyMode(types.PolicyModeDB),
 	)
 	require.NoError(t, err)
 
@@ -3046,12 +3719,22 @@ func TestACLGroupAfterUserDeletion(t *testing.T) {
 	t.Log("Step 1: Verifying initial connectivity between all users")
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user2FQDN)
-		assertCurlDockerHostname(c, user1, url, "user1 should be able to reach user2 initially")
+		assertCurlDockerHostname(
+			c,
+			user1,
+			url,
+			"user1 should be able to reach user2 initially",
+		)
 	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "initial user1 -> user2 connectivity")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user1FQDN)
-		assertCurlDockerHostname(c, user2, url, "user2 should be able to reach user1 initially")
+		assertCurlDockerHostname(
+			c,
+			user2,
+			url,
+			"user2 should be able to reach user1 initially",
+		)
 	}, integrationutil.StatusReadyTimeout, integrationutil.SlowPoll, "initial user2 -> user1 connectivity")
 
 	// Step 2: Get user3's node and user, then delete them
@@ -3082,12 +3765,19 @@ func TestACLGroupAfterUserDeletion(t *testing.T) {
 	// Step 3: Verify that user1 and user2 can still communicate (before triggering policy refresh)
 	// The policy still references "user3@" in the group, but since user3 is deleted,
 	// connectivity may still work due to cached/stale policy state.
-	t.Log("Step 3: Verifying connectivity still works immediately after user3 deletion (stale cache)")
+	t.Log(
+		"Step 3: Verifying connectivity still works immediately after user3 deletion (stale cache)",
+	)
 
 	// Test that user1 can still reach user2
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user2FQDN)
-		assertCurlDockerHostname(c, user1, url, "user1 should still be able to reach user2 after user3 deletion (stale cache)")
+		assertCurlDockerHostname(
+			c,
+			user1,
+			url,
+			"user1 should still be able to reach user2 after user3 deletion (stale cache)",
+		)
 	}, integrationutil.HAConvergeTimeout, integrationutil.SlowPoll, "user1 -> user2 after user3 deletion")
 
 	// Step 4: Create a NEW user - this triggers [State.updatePolicyManagerUsers] which
@@ -3105,21 +3795,35 @@ func TestACLGroupAfterUserDeletion(t *testing.T) {
 	// Step 5: THIS IS THE CRITICAL TEST - verify connectivity STILL works after
 	// creating a new user. Without the fix, the group containing the deleted user3@
 	// would fail to resolve, breaking connectivity for user1 and user2.
-	t.Log("Step 5: Verifying connectivity AFTER creating new user (this triggers the bug)")
+	t.Log(
+		"Step 5: Verifying connectivity AFTER creating new user (this triggers the bug)",
+	)
 
 	// Test that user1 can still reach user2 AFTER the policy refresh triggered by user creation
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user2FQDN)
-		assertCurlDockerHostname(c, user1, url, "user1 should still reach user2 after policy refresh (BUG if this fails)")
+		assertCurlDockerHostname(
+			c,
+			user1,
+			url,
+			"user1 should still reach user2 after policy refresh (BUG if this fails)",
+		)
 	}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "user1 -> user2 after policy refresh (issue #2967)")
 
 	// Test that user2 can still reach user1
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user1FQDN)
-		assertCurlDockerHostname(c, user2, url, "user2 should still reach user1 after policy refresh (BUG if this fails)")
+		assertCurlDockerHostname(
+			c,
+			user2,
+			url,
+			"user2 should still reach user1 after policy refresh (BUG if this fails)",
+		)
 	}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "user2 -> user1 after policy refresh (issue #2967)")
 
-	t.Log("Test PASSED: Remaining users can communicate after deleted user and policy refresh")
+	t.Log(
+		"Test PASSED: Remaining users can communicate after deleted user and policy refresh",
+	)
 }
 
 // TestACLGroupDeletionExactReproduction reproduces issue #2967 exactly as reported:
@@ -3235,7 +3939,9 @@ func TestACLGroupDeletionExactReproduction(t *testing.T) {
 
 	// Step 2: Delete user2's node and user (like reporter deleting "deleteable")
 	// The ACL still references user2@ but user2 no longer exists
-	t.Log("Step 2: Deleting user2 (node + user) from database - ACL still references user2@")
+	t.Log(
+		"Step 2: Deleting user2 (node + user) from database - ACL still references user2@",
+	)
 
 	nodes, err := headscale.ListNodes(userToDelete)
 	require.NoError(t, err)
@@ -3256,12 +3962,22 @@ func TestACLGroupDeletionExactReproduction(t *testing.T) {
 	t.Log("Step 3: Verifying connectivity STILL works after user2 deletion")
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user3FQDN)
-		assertCurlDockerHostname(c, user1, url, "user1 should still reach user3 after user2 deletion")
+		assertCurlDockerHostname(
+			c,
+			user1,
+			url,
+			"user1 should still reach user3 after user2 deletion",
+		)
 	}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "user1 -> user3 after user2 deletion")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user1FQDN)
-		assertCurlDockerHostname(c, user3, url, "user3 should still reach user1 after user2 deletion")
+		assertCurlDockerHostname(
+			c,
+			user3,
+			url,
+			"user3 should still reach user1 after user2 deletion",
+		)
 	}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "user3 -> user1 after user2 deletion")
 
 	t.Log("Step 3: PASSED - connectivity works after user2 deletion")
@@ -3281,12 +3997,22 @@ func TestACLGroupDeletionExactReproduction(t *testing.T) {
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user3FQDN)
-		assertCurlDockerHostname(c, user1, url, "BUG #2967: user1 should still reach user3 after user4 creation")
+		assertCurlDockerHostname(
+			c,
+			user1,
+			url,
+			"BUG #2967: user1 should still reach user3 after user4 creation",
+		)
 	}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "user1 -> user3 after user4 creation (issue #2967)")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user1FQDN)
-		assertCurlDockerHostname(c, user3, url, "BUG #2967: user3 should still reach user1 after user4 creation")
+		assertCurlDockerHostname(
+			c,
+			user3,
+			url,
+			"BUG #2967: user3 should still reach user1 after user4 creation",
+		)
 	}, integrationutil.PolicyPropagationTimeout, integrationutil.SlowPoll, "user3 -> user1 after user4 creation (issue #2967)")
 
 	// Additional verification: check filter rules are not empty
@@ -3434,16 +4160,30 @@ func TestACLDynamicUnknownUserAddition(t *testing.T) {
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user2FQDN)
-		assertCurlDockerHostname(c, user1, url, "user1 should STILL reach user2 after adding unknown user")
+		assertCurlDockerHostname(
+			c,
+			user1,
+			url,
+			"user1 should STILL reach user2 after adding unknown user",
+		)
 	}, integrationutil.HAConvergeTimeout, integrationutil.SlowPoll, "user1 -> user2 after unknown user added")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user1FQDN)
-		assertCurlDockerHostname(c, user2, url, "user2 should STILL reach user1 after adding unknown user")
+		assertCurlDockerHostname(
+			c,
+			user2,
+			url,
+			"user2 should STILL reach user1 after adding unknown user",
+		)
 	}, integrationutil.HAConvergeTimeout, integrationutil.SlowPoll, "user2 -> user1 after unknown user added")
 
-	t.Log("Step 3: PASSED - connectivity maintained after adding unknown user")
-	t.Log("Test PASSED: v0.28.0-beta.1 scenario - unknown user added dynamically, valid users still work")
+	t.Log(
+		"Step 3: PASSED - connectivity maintained after adding unknown user",
+	)
+	t.Log(
+		"Test PASSED: v0.28.0-beta.1 scenario - unknown user added dynamically, valid users still work",
+	)
 }
 
 // TestACLDynamicUnknownUserRemoval tests the scenario from issue #2967 comments:
@@ -3533,18 +4273,32 @@ func TestACLDynamicUnknownUserRemoval(t *testing.T) {
 
 	// Step 1: Verify initial connectivity WITH unknown user in policy
 	// With v2 graceful handling, this should work
-	t.Log("Step 1: Verifying connectivity with unknown user in policy (v2 graceful handling)")
+	t.Log(
+		"Step 1: Verifying connectivity with unknown user in policy (v2 graceful handling)",
+	)
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user2FQDN)
-		assertCurlDockerHostname(c, user1, url, "user1 should reach user2 even with unknown user in policy")
+		assertCurlDockerHostname(
+			c,
+			user1,
+			url,
+			"user1 should reach user2 even with unknown user in policy",
+		)
 	}, integrationutil.HAConvergeTimeout, integrationutil.SlowPoll, "initial user1 -> user2 with unknown")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user1FQDN)
-		assertCurlDockerHostname(c, user2, url, "user2 should reach user1 even with unknown user in policy")
+		assertCurlDockerHostname(
+			c,
+			user2,
+			url,
+			"user2 should reach user1 even with unknown user in policy",
+		)
 	}, integrationutil.HAConvergeTimeout, integrationutil.SlowPoll, "initial user2 -> user1 with unknown")
 
-	t.Log("Step 1: PASSED - connectivity works even with unknown user (v2 graceful handling)")
+	t.Log(
+		"Step 1: PASSED - connectivity works even with unknown user (v2 graceful handling)",
+	)
 
 	// Step 2: Update policy to REMOVE the unknown user
 	t.Log("Step 2: Updating policy to remove unknown user")
@@ -3581,12 +4335,22 @@ func TestACLDynamicUnknownUserRemoval(t *testing.T) {
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user2FQDN)
-		assertCurlDockerHostname(c, user1, url, "user1 should reach user2 after removing unknown user")
+		assertCurlDockerHostname(
+			c,
+			user1,
+			url,
+			"user1 should reach user2 after removing unknown user",
+		)
 	}, integrationutil.HAConvergeTimeout, integrationutil.SlowPoll, "user1 -> user2 after unknown removed")
 
 	assert.EventuallyWithT(t, func(c *assert.CollectT) {
 		url := fmt.Sprintf("http://%s/etc/hostname", user1FQDN)
-		assertCurlDockerHostname(c, user2, url, "user2 should reach user1 after removing unknown user")
+		assertCurlDockerHostname(
+			c,
+			user2,
+			url,
+			"user2 should reach user1 after removing unknown user",
+		)
 	}, integrationutil.HAConvergeTimeout, integrationutil.SlowPoll, "user2 -> user1 after unknown removed")
 
 	t.Log("Step 3: PASSED - connectivity maintained after removing unknown user")

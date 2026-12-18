@@ -59,9 +59,15 @@ const (
 
 var (
 	errHeadscaleStatusCodeNotOk    = errors.New("headscale status code not ok")
-	errInvalidHeadscaleImageFormat = errors.New("invalid HEADSCALE_INTEGRATION_HEADSCALE_IMAGE format, expected repository:tag")
-	errHeadscaleImageRequiredInCI  = errors.New("HEADSCALE_INTEGRATION_HEADSCALE_IMAGE must be set in CI")
-	errInvalidPostgresImageFormat  = errors.New("invalid HEADSCALE_INTEGRATION_POSTGRES_IMAGE format, expected repository:tag")
+	errInvalidHeadscaleImageFormat = errors.New(
+		"invalid HEADSCALE_INTEGRATION_HEADSCALE_IMAGE format, expected repository:tag",
+	)
+	errHeadscaleImageRequiredInCI = errors.New(
+		"HEADSCALE_INTEGRATION_HEADSCALE_IMAGE must be set in CI",
+	)
+	errInvalidPostgresImageFormat = errors.New(
+		"invalid HEADSCALE_INTEGRATION_POSTGRES_IMAGE format, expected repository:tag",
+	)
 )
 
 type fileInContainer struct {
@@ -193,11 +199,13 @@ func WithHostname(hostname string) Option {
 // WithFileInContainer adds a file to the container at the given path.
 func WithFileInContainer(path string, contents []byte) Option {
 	return func(hsic *HeadscaleInContainer) {
-		hsic.filesInContainer = append(hsic.filesInContainer,
+		hsic.filesInContainer = append(
+			hsic.filesInContainer,
 			fileInContainer{
 				path:     path,
 				contents: contents,
-			})
+			},
+		)
 	}
 }
 
@@ -253,11 +261,13 @@ func WithDERPConfig(derpMap tailcfg.DERPMap) Option {
 		}
 
 		hsic.env["HEADSCALE_DERP_PATHS"] = "/etc/headscale/derp.yml"
-		hsic.filesInContainer = append(hsic.filesInContainer,
+		hsic.filesInContainer = append(
+			hsic.filesInContainer,
 			fileInContainer{
 				path:     "/etc/headscale/derp.yml",
 				contents: contents,
-			})
+			},
+		)
 
 		// Disable global DERP server and embedded DERP server
 		hsic.env["HEADSCALE_DERP_URLS"] = "[]"
@@ -304,15 +314,23 @@ func (hsic *HeadscaleInContainer) buildEntrypoint() []string {
 	var commands []string
 
 	// Wait for network to be ready
-	commands = append(commands, "while ! ip route show default >/dev/null 2>&1; do sleep 0.1; done")
+	commands = append(
+		commands,
+		"while ! ip route show default >/dev/null 2>&1; do sleep 0.1; done",
+	)
 
 	// Wait for config.yaml to be written (always written after container start)
-	commands = append(commands, "while [ ! -f /etc/headscale/config.yaml ]; do sleep 0.1; done")
+	commands = append(
+		commands,
+		"while [ ! -f /etc/headscale/config.yaml ]; do sleep 0.1; done",
+	)
 
 	// If CA certs are configured, wait for them to be written
 	if len(hsic.caCerts) > 0 {
-		commands = append(commands,
-			fmt.Sprintf("while [ ! -f %s/user-0.crt ]; do sleep 0.1; done", caCertRoot))
+		commands = append(
+			commands,
+			fmt.Sprintf("while [ ! -f %s/user-0.crt ]; do sleep 0.1; done", caCertRoot),
+		)
 	}
 
 	// Update CA certificates
@@ -407,7 +425,9 @@ func New(
 		pgRepo := "postgres"
 		pgTag := "latest"
 
-		if prebuiltImage := os.Getenv("HEADSCALE_INTEGRATION_POSTGRES_IMAGE"); prebuiltImage != "" {
+		if prebuiltImage := os.Getenv(
+			"HEADSCALE_INTEGRATION_POSTGRES_IMAGE",
+		); prebuiltImage != "" {
 			repo, tag, found := strings.Cut(prebuiltImage, ":")
 			if !found {
 				return nil, errInvalidPostgresImageFormat
@@ -514,7 +534,8 @@ func New(
 	prebuiltImage := os.Getenv("HEADSCALE_INTEGRATION_HEADSCALE_IMAGE")
 
 	if prebuiltImage != "" {
-		log.Printf("Using pre-built headscale image: %s", prebuiltImage) //nolint:gosec // G706: integration-only log of trusted env value
+		//nolint:gosec // G706: integration-only log of trusted env value
+		log.Printf("Using pre-built headscale image: %s", prebuiltImage)
 		// Parse image into repository and tag
 		repo, tag, ok := strings.Cut(prebuiltImage, ":")
 		if !ok {
@@ -531,7 +552,11 @@ func New(
 			dockertestutil.DockerAllowNetworkAdministration,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("running pre-built headscale container %q: %w", prebuiltImage, err)
+			return nil, fmt.Errorf(
+				"running pre-built headscale container %q: %w",
+				prebuiltImage,
+				err,
+			)
 		}
 	} else if util.IsCI() {
 		return nil, errHeadscaleImageRequiredInCI
@@ -547,7 +572,10 @@ func New(
 			// Try to get more detailed build output
 			log.Printf("Docker build/run failed, attempting to get detailed output...")
 
-			buildOutput, buildErr := dockertestutil.RunDockerBuildForDiagnostics(dockerContextPath, IntegrationTestDockerFileName)
+			buildOutput, buildErr := dockertestutil.RunDockerBuildForDiagnostics(
+				dockerContextPath,
+				IntegrationTestDockerFileName,
+			)
 
 			// Show the last 100 lines of build output to avoid overwhelming the logs
 			lines := strings.Split(buildOutput, "\n")
@@ -563,16 +591,29 @@ func New(
 
 			if buildErr != nil {
 				// The diagnostic build also failed - this is the real error
-				return nil, fmt.Errorf("starting headscale container: %w\n\nDocker build failed. Last %d lines of output:\n%s", err, maxLines, relevantOutput)
+				return nil, fmt.Errorf(
+					"starting headscale container: %w\n\nDocker build failed. Last %d lines of output:\n%s",
+					err,
+					maxLines,
+					relevantOutput,
+				)
 			}
 
 			if buildOutput != "" {
 				// Build succeeded on retry but container creation still failed
-				return nil, fmt.Errorf("starting headscale container: %w\n\nDocker build succeeded on retry, but container creation failed. Last %d lines of build output:\n%s", err, maxLines, relevantOutput)
+				return nil, fmt.Errorf(
+					"starting headscale container: %w\n\nDocker build succeeded on retry, but container creation failed. Last %d lines of build output:\n%s",
+					err,
+					maxLines,
+					relevantOutput,
+				)
 			}
 
 			// No output at all - diagnostic build command may have failed
-			return nil, fmt.Errorf("starting headscale container: %w\n\nUnable to get diagnostic build output (command may have failed silently)", err)
+			return nil, fmt.Errorf(
+				"starting headscale container: %w\n\nUnable to get diagnostic build output (command may have failed silently)",
+				err,
+			)
 		}
 	}
 
@@ -738,7 +779,12 @@ func (t *HeadscaleInContainer) SaveLog(path string) (string, string, error) {
 }
 
 func (t *HeadscaleInContainer) SaveMetrics(savePath string) error {
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+net.JoinHostPort(t.hostname, "9090")+"/metrics", nil)
+	req, err := http.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"http://"+net.JoinHostPort(t.hostname, "9090")+"/metrics",
+		nil,
+	)
 	if err != nil {
 		return fmt.Errorf("creating metrics request: %w", err)
 	}
@@ -834,7 +880,11 @@ func extractTarToDirectory(tarData []byte, targetDir string) error {
 			// Ensure parent directories exist
 			err := os.MkdirAll(filepath.Dir(targetPath), defaultDirPerm)
 			if err != nil {
-				return fmt.Errorf("creating parent directories for %s: %w", targetPath, err)
+				return fmt.Errorf(
+					"creating parent directories for %s: %w",
+					targetPath,
+					err,
+				)
 			}
 
 			// Create file
@@ -843,7 +893,8 @@ func extractTarToDirectory(tarData []byte, targetDir string) error {
 				return fmt.Errorf("creating file %s: %w", targetPath, err)
 			}
 
-			if _, err := io.Copy(outFile, tarReader); err != nil { //nolint:gosec,noinlineerr // trusted tar from test container
+			//nolint:gosec,noinlineerr // trusted tar from test container
+			if _, err := io.Copy(outFile, tarReader); err != nil {
 				outFile.Close()
 				return fmt.Errorf("copying file contents: %w", err)
 			}
@@ -851,7 +902,8 @@ func extractTarToDirectory(tarData []byte, targetDir string) error {
 			outFile.Close()
 
 			// Set file permissions
-			if err := os.Chmod(targetPath, os.FileMode(header.Mode)); err != nil { //nolint:gosec,noinlineerr // safe mode from tar header
+			//nolint:gosec,noinlineerr // safe mode from tar header
+			if err := os.Chmod(targetPath, os.FileMode(header.Mode)); err != nil {
 				return fmt.Errorf("setting file permissions: %w", err)
 			}
 		}
@@ -889,7 +941,9 @@ func (t *HeadscaleInContainer) SaveDatabase(savePath string) error {
 	}
 
 	// Also check for any .sqlite files
-	sqliteFiles, err := t.Execute([]string{"find", "/tmp", "-name", "*.sqlite*", "-type", "f"})
+	sqliteFiles, err := t.Execute(
+		[]string{"find", "/tmp", "-name", "*.sqlite*", "-type", "f"},
+	)
 	if err != nil {
 		log.Printf("Warning: could not find sqlite files: %v", err)
 	} else {
@@ -913,7 +967,8 @@ func (t *HeadscaleInContainer) SaveDatabase(savePath string) error {
 	}
 
 	if strings.TrimSpace(schemaCheck) == "" {
-		return errors.New("database file exists but has no schema (empty database)") //nolint:err113
+		//nolint:err113
+		return errors.New("database file exists but has no schema (empty database)")
 	}
 
 	tarFile, err := t.FetchPath("/tmp/integration_test_db.sqlite3")
@@ -949,7 +1004,8 @@ func (t *HeadscaleInContainer) SaveDatabase(savePath string) error {
 				return fmt.Errorf("creating database file: %w", err)
 			}
 
-			written, err := io.Copy(outFile, tarReader) //nolint:gosec // trusted tar from test container
+			//nolint:gosec // trusted tar from test container
+			written, err := io.Copy(outFile, tarReader)
 			outFile.Close()
 
 			if err != nil {
@@ -1008,7 +1064,12 @@ func execFailure(command []string, stdout, stderr string, err error) error {
 		log.Printf("command stdout: %s\n", dockertestutil.Redact(stdout))
 	}
 
-	return dockertestutil.Redactf(err, "executing command in docker: %v, stderr: %s", err, stderr)
+	return dockertestutil.Redactf(
+		err,
+		"executing command in docker: %v, stderr: %s",
+		err,
+		stderr,
+	)
 }
 
 // GetPort returns the docker container port as a string.
@@ -1035,8 +1096,10 @@ func (t *HeadscaleInContainer) GetEndpoint() string {
 }
 
 var (
-	errOAuthSecretMissing = errors.New(`OAuth client response missing secret in "key" field`)
-	errOAuthStatus        = errors.New("the server did not create the OAuth client")
+	errOAuthSecretMissing = errors.New(
+		`OAuth client response missing secret in "key" field`,
+	)
+	errOAuthStatus = errors.New("the server did not create the OAuth client")
 )
 
 // CreateOAuthClient mints an admin API key and uses it to create an OAuth client
@@ -1048,18 +1111,33 @@ func (t *HeadscaleInContainer) CreateOAuthClient(
 	ctx context.Context,
 	scopes, tags []string,
 ) (string, string, error) {
-	apiKey, err := t.Execute([]string{binHeadscale, "api", "keys", "create", "--expiry", "24h"})
+	apiKey, err := t.Execute(
+		[]string{binHeadscale, "api", "keys", "create", "--expiry", "24h"},
+	)
 	if err != nil {
 		return "", "", fmt.Errorf("creating admin api key: %w", err)
 	}
 
-	return createOAuthClient(ctx, t.GetEndpoint(), t.httpClient(), strings.TrimSpace(apiKey), scopes, tags)
+	return createOAuthClient(
+		ctx,
+		t.GetEndpoint(),
+		t.httpClient(),
+		strings.TrimSpace(apiKey),
+		scopes,
+		tags,
+	)
 }
 
 // createOAuthClient creates an OAuth client at endpoint with apiKey. A
 // failure names no secret: the generated client's errors quote what it
 // could not parse, and an answer of another status may hold a key.
-func createOAuthClient(ctx context.Context, endpoint string, hc *http.Client, apiKey string, scopes, tags []string) (string, string, error) {
+func createOAuthClient(
+	ctx context.Context,
+	endpoint string,
+	hc *http.Client,
+	apiKey string,
+	scopes, tags []string,
+) (string, string, error) {
 	client, err := clientv2.NewClientWithResponses(
 		endpoint,
 		clientv2.WithHTTPClient(hc),
@@ -1085,8 +1163,12 @@ func createOAuthClient(ctx context.Context, endpoint string, hc *http.Client, ap
 	}
 
 	if resp.JSON200 == nil {
-		return "", "", dockertestutil.Redactf(errOAuthStatus,
-			"creating OAuth client: status %s: %s", resp.Status(), strings.TrimSpace(string(resp.Body)))
+		return "", "", dockertestutil.Redactf(
+			errOAuthStatus,
+			"creating OAuth client: status %s: %s",
+			resp.Status(),
+			strings.TrimSpace(string(resp.Body)),
+		)
 	}
 
 	if resp.JSON200.Key == nil || *resp.JSON200.Key == "" {
@@ -1221,7 +1303,13 @@ func cliJSONEnv[T any](t *HeadscaleInContainer, command, env []string) (T, error
 // decodeFailure is the error of output that is not the JSON a command
 // should print, with no secret in it.
 func decodeFailure(command []string, out string, err error) error {
-	return dockertestutil.Redactf(err, "decoding the output of %v: %v: %q", command, err, out)
+	return dockertestutil.Redactf(
+		err,
+		"decoding the output of %v: %v: %q",
+		command,
+		err,
+		out,
+	)
 }
 
 // CreateUser adds a new user to the Headscale instance.
@@ -1252,7 +1340,9 @@ var errAuthKeyOwner = errors.New("an auth key needs an owner: a user or tags")
 
 // CreateAuthKeyWithOptions creates a new "authorisation key" owned by a user
 // or by tags.
-func (t *HeadscaleInContainer) CreateAuthKeyWithOptions(opts AuthKeyOptions) (*clientv0.CreatedAuthKey, error) {
+func (t *HeadscaleInContainer) CreateAuthKeyWithOptions(
+	opts AuthKeyOptions,
+) (*clientv0.CreatedAuthKey, error) {
 	var owner string
 
 	switch {
@@ -1296,7 +1386,14 @@ func (t *HeadscaleInContainer) CreateAuthKeyWithOptions(opts AuthKeyOptions) (*c
 // server's API, with a new API key of the user.
 func (t *HeadscaleInContainer) cliEnvAs(user uint64) ([]string, error) {
 	key, err := t.Execute([]string{
-		binHeadscale, "api", "keys", "create", "--user", strconv.FormatUint(user, 10), "--expiry", "1h",
+		binHeadscale,
+		"api",
+		"keys",
+		"create",
+		"--user",
+		strconv.FormatUint(user, 10),
+		"--expiry",
+		"1h",
 	})
 	if err != nil {
 		return nil, fmt.Errorf("creating an API key of user %d: %w", user, err)
@@ -1362,7 +1459,10 @@ func (t *HeadscaleInContainer) ListNodes(
 	var ret []*clientv0.Node
 
 	if len(users) == 0 {
-		nodes, err := cliJSON[[]*clientv0.Node](t, []string{binHeadscale, "nodes", "list", flagOutput, "json"})
+		nodes, err := cliJSON[[]*clientv0.Node](
+			t,
+			[]string{binHeadscale, "nodes", "list", flagOutput, "json"},
+		)
 		if err != nil {
 			return nil, fmt.Errorf("listing nodes: %w", err)
 		}
@@ -1371,7 +1471,18 @@ func (t *HeadscaleInContainer) ListNodes(
 	}
 
 	for _, user := range users {
-		nodes, err := cliJSON[[]*clientv0.Node](t, []string{binHeadscale, "nodes", "list", "--filter", "owner=" + user, flagOutput, "json"})
+		nodes, err := cliJSON[[]*clientv0.Node](
+			t,
+			[]string{
+				binHeadscale,
+				"nodes",
+				"list",
+				"--filter",
+				"owner=" + user,
+				flagOutput,
+				"json",
+			},
+		)
 		if err != nil {
 			return nil, fmt.Errorf("listing nodes of %s: %w", user, err)
 		}
@@ -1434,7 +1545,10 @@ func (t *HeadscaleInContainer) NodesByName() (map[string]*clientv0.Node, error) 
 
 // ListUsers returns a list of users from Headscale.
 func (t *HeadscaleInContainer) ListUsers() ([]*clientv0.User, error) {
-	return cliJSON[[]*clientv0.User](t, []string{binHeadscale, "users", "list", flagOutput, "json"})
+	return cliJSON[[]*clientv0.User](
+		t,
+		[]string{binHeadscale, "users", "list", flagOutput, "json"},
+	)
 }
 
 // MapUsers returns a map of users from Headscale. It is keyed by the
@@ -1585,8 +1699,19 @@ func (h *HeadscaleInContainer) Restart() error {
 }
 
 // ApproveRoutes sets the approved routes of a node; none clears them.
-func (t *HeadscaleInContainer) ApproveRoutes(id uint64, routes []netip.Prefix) (*clientv0.Node, error) {
-	command := []string{binHeadscale, "nodes", "routes", "clear", strconv.FormatUint(id, 10), flagOutput, "json"}
+func (t *HeadscaleInContainer) ApproveRoutes(
+	id uint64,
+	routes []netip.Prefix,
+) (*clientv0.Node, error) {
+	command := []string{
+		binHeadscale,
+		"nodes",
+		"routes",
+		"clear",
+		strconv.FormatUint(id, 10),
+		flagOutput,
+		"json",
+	}
 	if len(routes) > 0 {
 		command = []string{
 			binHeadscale, "nodes", "routes", "set", strconv.FormatUint(id, 10),
@@ -1597,7 +1722,12 @@ func (t *HeadscaleInContainer) ApproveRoutes(id uint64, routes []netip.Prefix) (
 
 	node, err := cliJSON[*clientv0.Node](t, command)
 	if err != nil {
-		return nil, fmt.Errorf("approving routes (node %d, routes %v): %w", id, routes, err)
+		return nil, fmt.Errorf(
+			"approving routes (node %d, routes %v): %w",
+			id,
+			routes,
+			err,
+		)
 	}
 
 	return node, nil
@@ -1608,10 +1738,21 @@ func (t *HeadscaleInContainer) ApproveRoutes(id uint64, routes []netip.Prefix) (
 // tagging a user-owned node asks.
 func (t *HeadscaleInContainer) SetNodeTags(nodeID uint64, tags []string) error {
 	_, err := t.Execute([]string{
-		binHeadscale, "nodes", "tags", "set", strconv.FormatUint(nodeID, 10), strings.Join(tags, ","), "--force",
+		binHeadscale,
+		"nodes",
+		"tags",
+		"set",
+		strconv.FormatUint(nodeID, 10),
+		strings.Join(tags, ","),
+		"--force",
 	})
 	if err != nil {
-		return fmt.Errorf("executing set tags command (node %d, tags %v): %w", nodeID, tags, err)
+		return fmt.Errorf(
+			"executing set tags command (node %d, tags %v): %w",
+			nodeID,
+			tags,
+			err,
+		)
 	}
 
 	return nil

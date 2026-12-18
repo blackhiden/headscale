@@ -77,7 +77,7 @@ systemd.services.headscale.serviceConfig.LoadCredential = [ "oidc_client_secret:
 - **Required**
 - **Env:** `HEADSCALE_SERVER_URL`
 
-The URL clients connect to, with its `http://` or `https://` scheme, e.g. `https://headscale.example.com:443`. A trailing slash is trimmed on load. The hostname cannot be the same as [`dns.base_domain`](#dns.base_domain) or any sub-domain that would cause the Headscale instance to have a `server_url` inside the MagicDNS namespace.
+The URL clients connect to, with its `http://` or `https://` scheme, e.g. `https://headscale.example.com`. A trailing slash is trimmed on load. The hostname cannot be the same as [`dns.base_domain`](#dns.base_domain) or any sub-domain that would cause the Headscale instance to have a `server_url` inside the MagicDNS namespace.
 
 === "YAML"
 
@@ -320,7 +320,7 @@ The IP ranges node addresses are allocated from. Keep at least one of [`prefixes
 - **Default:** `100.64.0.0/10`
 - **Env:** `HEADSCALE_PREFIXES_V4`
 
-The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use a prefix inside `100.64.0.0/10`. A range outside it is not supported and logs a warning.
+The IPv4 range, e.g. `100.64.0.0/10`. Empty gives nodes no IPv4 address. Use a prefix inside `100.64.0.0/10`. A range outside it is unsupported and headscale will refuse to start.
 
 === "YAML"
 
@@ -349,7 +349,7 @@ Replaces `ip_prefixes` ([removed](#ip_prefixes)).
 - **Default:** `fd7a:115c:a1e0::/48`
 - **Env:** `HEADSCALE_PREFIXES_V6`
 
-The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is not supported and logs a warning.
+The IPv6 range, e.g. `fd7a:115c:a1e0::/48`. Empty gives nodes no IPv6 address. Use a prefix inside `fd7a:115c:a1e0::/48`. A range outside it is unsupported and headscale will refuse to start.
 
 === "YAML"
 
@@ -3258,13 +3258,13 @@ The remote server's host:port or URL; `https://` is assumed without a scheme. Em
 
     ```yaml
     cli:
-      address: headscale.example.com:443
+      address: headscale.example.com
     ```
 
 === "Environment"
 
     ```shell
-    export HEADSCALE_CLI_ADDRESS=headscale.example.com:443
+    export HEADSCALE_CLI_ADDRESS=headscale.example.com
     ```
 
 ### `cli.api_key` { #cli.api_key data-toc-label="api_key" }
