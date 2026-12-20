@@ -520,9 +520,8 @@ notes and the decision log.
   `POST /api/v1/auth/register`) or `intent=reject` (calls
   `POST /api/v1/auth/reject`) to `/api/registrations`. Both actions are audited
   (`machine.register` / `machine.reject`). The capability
-  `pendingRegistrationsSupported` is true for fork builds and unknown versions;
-  `listPending()` treats a 404 as an empty list so upstream Headscale degrades
-  gracefully.
+  `pendingRegistrationsSupported` is true for fork builds (`1.x`) and unknown versions; `listPending()` treats a 404 as an
+  empty list so upstream Headscale degrades gracefully.
 - **Conflict rule:** Keep the state method, the v1 endpoint, the live-store
   resource, the `/api/registrations` action route, the layout loader wiring, the
   popup component, the capability flag, and the audit action. Upstream rewrites
