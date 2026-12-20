@@ -3919,6 +3919,55 @@ func (s *State) GetAuthCacheEntryForFollowup(id types.AuthID) (*types.AuthReques
 	return s.authCache.Peek(id)
 }
 
+// PendingRegistration is a snapshot of an interactive node registration
+// waiting for an administrator's decision.
+type PendingRegistration struct {
+	AuthID        types.AuthID
+	Hostname      string
+	OS            string
+	RequestedTags []string
+	MachineKey    string
+	NodeKey       string
+	ExpiresAt     time.Time
+}
+
+// PendingRegistrations returns the interactive node registrations still
+// waiting for a verdict, oldest first. SSH check requests and decided
+// entries are excluded.
+func (s *State) PendingRegistrations() []PendingRegistration {
+	keys := s.authCache.Keys()
+	out := make([]PendingRegistration, 0, len(keys))
+
+	for _, id := range keys {
+		req, ok := s.authCache.Peek(id)
+		if !ok || req.IsFinished() || !req.IsRegistration() {
+			continue
+		}
+
+		data := req.RegistrationData()
+		reg := PendingRegistration{
+			AuthID:     id,
+			Hostname:   data.Hostname,
+			MachineKey: data.MachineKey.String(),
+			NodeKey:    data.NodeKey.String(),
+			ExpiresAt:  req.ExpiresAt(),
+		}
+
+		if data.Hostinfo != nil {
+			reg.OS = data.Hostinfo.OS
+			reg.RequestedTags = slices.Clone(data.Hostinfo.RequestTags)
+		}
+
+		out = append(out, reg)
+	}
+
+	slices.SortFunc(out, func(a, b PendingRegistration) int {
+		return a.ExpiresAt.Compare(b.ExpiresAt)
+	})
+
+	return out
+}
+
 // SetAuthCacheEntry admits a pending authentication without displacing existing
 // transactions. Re-admitting the same request does not extend its lifetime.
 func (s *State) SetAuthCacheEntry(id types.AuthID, entry *types.AuthRequest) error {

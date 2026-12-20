@@ -172,6 +172,50 @@ func TestAuthCacheAdmissionPreservesIdentity(t *testing.T) {
 	)
 }
 
+func TestPendingRegistrations(t *testing.T) {
+	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
+	s, err := NewState(t.Context(), cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+
+	regID := types.MustAuthID()
+	regData := &types.RegistrationData{
+		MachineKey: key.NewMachine().Public(),
+		NodeKey:    key.NewNode().Public(),
+		Hostname:   "laptop",
+		Hostinfo: &tailcfg.Hostinfo{
+			Hostname:    "laptop",
+			OS:          "linux",
+			RequestTags: []string{"tag:dev"},
+		},
+	}
+	require.NoError(t, s.SetAuthCacheEntry(regID, types.NewRegisterAuthRequest(regData)))
+
+	// An SSH check request is not a node registration.
+	sshID := types.MustAuthID()
+	require.NoError(t, s.SetAuthCacheEntry(sshID, types.NewSSHCheckAuthRequest(1, 2)))
+
+	// A decided registration is no longer pending.
+	doneID := types.MustAuthID()
+	done := types.NewRegisterAuthRequest(&types.RegistrationData{
+		MachineKey: key.NewMachine().Public(),
+		NodeKey:    key.NewNode().Public(),
+		Hostname:   "done",
+	})
+	require.NoError(t, s.SetAuthCacheEntry(doneID, done))
+	done.FinishAuth(types.AuthVerdict{Err: ErrAuthRequestRejected})
+
+	pending := s.PendingRegistrations()
+	require.Len(t, pending, 1)
+	assert.Equal(t, regID, pending[0].AuthID)
+	assert.Equal(t, "laptop", pending[0].Hostname)
+	assert.Equal(t, "linux", pending[0].OS)
+	assert.Equal(t, []string{"tag:dev"}, pending[0].RequestedTags)
+	assert.Equal(t, regData.MachineKey.String(), pending[0].MachineKey)
+	assert.Equal(t, regData.NodeKey.String(), pending[0].NodeKey)
+	assert.False(t, pending[0].ExpiresAt.IsZero())
+}
+
 func TestAuthCacheAdmissionConcurrent(t *testing.T) {
 	cfg := persistTestConfig(t.TempDir() + "/headscale.db")
 	cfg.Tuning.RegisterCacheMaxEntries = 2

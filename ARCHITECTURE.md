@@ -150,6 +150,18 @@ The frontend features:
    user. Headscale remains authoritative: the pending auth ID must still exist
    and is consumed by the successful registration.
 
+### Pending registration approval
+
+1. Headscale keeps interactive registrations in its auth cache and exposes
+   them at `GET /api/v1/auth/pending` (admin API key or `devices:core` scope).
+2. Headplane polls the endpoint through the `pendingRegistrations` live-store
+   resource and pushes changes over the existing `/events/live` SSE stream.
+3. The app layout renders a popup for administrators with `write_machines`.
+   The administrator chooses a Headscale user and accepts or rejects the
+   request through `/api/registrations`.
+4. Accept calls `POST /api/v1/auth/register`; reject calls
+   `POST /api/v1/auth/reject`. Both decisions are audited.
+
 ## Key Design Decisions
 
 | Decision                                  | Rationale                                                                        | Trade-off                                                                 |

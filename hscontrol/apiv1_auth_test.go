@@ -128,6 +128,50 @@ func TestAPIV1AuthRegister(t *testing.T) {
 	})
 }
 
+func TestAPIV1AuthPending(t *testing.T) {
+	h := newAPIV1Harness(t)
+
+	authID := types.MustAuthID()
+	seedAuthRequest(
+		"alice",
+		authID,
+		key.NewMachine().Public(),
+		key.NewNode().Public(),
+		key.NewDisco().Public(),
+		"laptop",
+	)(t, h.app)
+
+	// An SSH check request is not a node registration and must not be listed.
+	sshID := types.MustAuthID()
+	require.NoError(
+		t,
+		h.app.state.SetAuthCacheEntry(sshID, types.NewSSHCheckAuthRequest(1, 2)),
+	)
+
+	res := h.callHuma(http.MethodGet, "/api/v1/auth/pending", nil)
+	require.Equal(t, http.StatusOK, res.status, string(res.body))
+
+	var got struct {
+		Registrations []struct {
+			AuthID        string   `json:"authId"`
+			Hostname      string   `json:"hostname"`
+			OS            string   `json:"os"`
+			RequestedTags []string `json:"requestedTags"`
+			MachineKey    string   `json:"machineKey"`
+			NodeKey       string   `json:"nodeKey"`
+			ExpiresAt     string   `json:"expiresAt"`
+		} `json:"registrations"`
+	}
+	require.NoError(t, json.Unmarshal(res.body, &got))
+	require.Len(t, got.Registrations, 1)
+	assert.Equal(t, authID.Raw(), got.Registrations[0].AuthID)
+	assert.Equal(t, "laptop", got.Registrations[0].Hostname)
+	assert.Equal(t, []string{}, got.Registrations[0].RequestedTags)
+	assert.NotEmpty(t, got.Registrations[0].MachineKey)
+	assert.NotEmpty(t, got.Registrations[0].NodeKey)
+	assert.NotEmpty(t, got.Registrations[0].ExpiresAt)
+}
+
 // TestAPIV1AuthAnsweredOnce: v1 answers an auth request once. The ID of an
 // SSH check is the caller's mistake on register (it panicked, then 500), and
 // an answered request is gone (it answered 200). A 404 names no ID.

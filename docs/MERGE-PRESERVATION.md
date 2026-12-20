@@ -43,6 +43,7 @@ Stable IDs are used in conflict notes, commit messages, and the decision log.
 | `FP-016` | Headplane gitlink selection | Doni Arsy | Active | `headplane` gitlink, `pnpm run check:fork` |
 | `FP-017` | Legacy fork config key aliases | Denny Lastpaste | Active | `hscontrol/config/keys.go`, `applyLegacyAliases`, `derp.server.auto_update_enabled` |
 | `FP-018` | Headplane custom groups and notes | Denny Lastpaste | Active / DO NOT REMOVE | `headplane/app/server/annotations.ts`, `resource_annotations`, `update_metadata`, `resolveMachineAnnotation` |
+| `FP-019` | Pending registration approval | Denny Lastpaste | Active / DO NOT REMOVE | `hscontrol/api/v1/auth.go`, `GET /api/v1/auth/pending`, `PendingRegistrations`, `headplane/app/routes/api/registrations.ts`, `pendingRegistrationsResource`, `PendingRegistrations` |
 
 ## 2. Scope and attribution
 
@@ -483,6 +484,63 @@ notes and the decision log.
   integration tests `tests/integration/headplane/machines.test.ts` and
   `tests/integration/headplane/users.test.ts`; and `git -C headplane pnpm run build`.
 
+### FP-019 — Pending registration approval
+
+- **Author:** Denny Lastpaste
+- **Status:** Active — **DO NOT REMOVE**
+- **Protected paths:** `hscontrol/state/state.go`,
+  `hscontrol/api/v1/auth.go`, `hscontrol/apiv1_auth_test.go`,
+  `hscontrol/state/auth_cache_test.go`,
+  `headplane/app/routes/api/registrations.ts`,
+  `headplane/app/layout/pending-registrations.tsx`,
+  `headplane/app/layout/app.tsx`,
+  `headplane/app/types/PendingRegistration.ts`,
+  `headplane/app/server/headscale/api/resources/auth.ts`,
+  `headplane/app/server/headscale/api/capabilities.ts`,
+  `headplane/app/server/headscale/live-store.ts`,
+  `headplane/app/server/context.ts`, `headplane/app/server/audit/index.ts`,
+  `headplane/app/routes.ts`,
+  `headplane/tests/unit/headscale/auth-api.test.ts`,
+  `headplane/tests/integration/headplane/machines.test.ts`,
+  `headplane/scripts/check-fork-features.sh`,
+  `headplane/docs/MERGE-PRESERVATION.md`, `docs/MERGE-PRESERVATION.md`.
+- **Required tokens:** `PendingRegistrations`, `listPendingRegistrations`,
+  `GET /api/v1/auth/pending`, `pendingRegistrationsResource`,
+  `pendingRegistrationsSupported`, `v1/auth/pending`, `v1/auth/register`,
+  `v1/auth/reject`, `Incoming authentication`, `machine.reject`.
+- **Contract:** Headscale exposes `GET /api/v1/auth/pending` (admin API key or
+  `devices:core` OAuth scope) listing interactive node registrations still
+  waiting for a verdict: `authId`, `hostname`, `os`, `requestedTags`,
+  `machineKey`, `nodeKey`, `expiresAt`. The auth ID is returned raw because the
+  authenticated administrator needs it to accept or reject; it is never logged.
+  Headplane polls the endpoint through the `pendingRegistrations` live-store
+  resource (2 s), pushes the change over the existing `/events/live` SSE stream,
+  and the app layout renders a modal popup for users with `write_machines`. The
+  admin selects a Headscale user and submits `intent=accept` (calls
+  `POST /api/v1/auth/register`) or `intent=reject` (calls
+  `POST /api/v1/auth/reject`) to `/api/registrations`. Both actions are audited
+  (`machine.register` / `machine.reject`). The capability
+  `pendingRegistrationsSupported` is true for fork builds and unknown versions;
+  `listPending()` treats a 404 as an empty list so upstream Headscale degrades
+  gracefully.
+- **Conflict rule:** Keep the state method, the v1 endpoint, the live-store
+  resource, the `/api/registrations` action route, the layout loader wiring, the
+  popup component, the capability flag, and the audit action. Upstream rewrites
+  of `hscontrol/api/v1/auth.go`, `hscontrol/state/state.go`,
+  `headplane/app/layout/app.tsx`, `headplane/app/server/context.ts`, or
+  `headplane/app/routes.ts` can silently drop them; merge by hand and re-apply.
+  Never remove the `devices:core` scope from the pending endpoint.
+- **Restore:** `git checkout <last-good> -- hscontrol/state/state.go
+  hscontrol/api/v1/auth.go hscontrol/apiv1_auth_test.go
+  hscontrol/state/auth_cache_test.go`, then in `headplane`:
+  `git checkout <submodule-last-good> -- app/routes/api/registrations.ts app/layout/pending-registrations.tsx app/layout/app.tsx app/types/PendingRegistration.ts app/types/index.ts app/server/headscale/api/resources/auth.ts app/server/headscale/api/capabilities.ts app/server/headscale/live-store.ts app/server/context.ts app/server/audit/index.ts app/routes.ts tests/unit/headscale/auth-api.test.ts tests/integration/headplane/machines.test.ts scripts/check-fork-features.sh docs/MERGE-PRESERVATION.md`.
+  Also restore this file.
+- **Verify:** `go test ./hscontrol/state -run 'TestPendingRegistrations$'`;
+  `go test ./hscontrol -run 'TestAPIV1AuthPending$'`;
+  `git -C headplane pnpm run check:fork`;
+  `git -C headplane pnpm exec vitest run --project unit tests/unit/headscale/auth-api.test.ts`;
+  integration tests `tests/integration/headplane/machines.test.ts`.
+
 ## 4. One-Command Preservation Audit
 
 Run this immediately after resolving merge conflicts and before committing the
@@ -513,6 +571,9 @@ for p in \
   headplane/app/update-check headplane/app/components/qr-scanner \
   headplane/app/server/annotations.ts headplane/app/utils/annotations.ts \
   headplane/drizzle/20261218000000_add_resource_annotations/migration.sql \
+  headplane/app/routes/api/registrations.ts \
+  headplane/app/layout/pending-registrations.tsx \
+  headplane/app/types/PendingRegistration.ts \
   headplane/scripts/check-fork-features.sh \
   headplane/docs/MERGE-PRESERVATION.md; do
   need_path "$p"
@@ -563,6 +624,12 @@ need_token headplane/app/routes/users/user-actions.ts 'update_metadata'
 need_token headplane/app/routes/machines/overview.tsx 'filterGroup'
 need_token headplane/app/routes/users/overview.tsx 'filterGroup'
 need_token headplane/app/components/metadata-dialog.tsx 'update_metadata'
+need_token hscontrol/api/v1/auth.go 'listPendingRegistrations'
+need_token hscontrol/state/state.go 'PendingRegistrations'
+need_token headplane/app/routes/api/registrations.ts 'pendingRegistrationsResource'
+need_token headplane/app/layout/pending-registrations.tsx 'Incoming authentication'
+need_token headplane/app/server/headscale/live-store.ts 'pendingRegistrationsResource'
+need_token headplane/app/server/headscale/api/resources/auth.ts 'v1/auth/pending'
 need_token headplane/package.json 'check:fork'
 
 echo "HEAD gitlink:  $(git ls-tree HEAD headplane)"
@@ -632,6 +699,7 @@ go test ./hscontrol/...
 | `/ready` or `ReadyHandler` absent | `FP-011` | Restore handler and route |
 | `docs/MERGE-PRESERVATION.md` deleted | `FP-013` | Restore from backup branch or git history |
 | Custom Groups/Note columns, `resource_annotations`, or `update_metadata` absent | `FP-018` | Restore annotation service/migration, re-apply route/action/UI changes, and run `git -C headplane pnpm run check:fork` |
+| `/api/v1/auth/pending`, `PendingRegistrations`, or the pending popup absent | `FP-019` | Restore state method, v1 endpoint, live-store resource, `/api/registrations` action, and popup; run `git -C headplane pnpm run check:fork` |
 | `*.md` removed from `.gitignore` | `FP-015` | Restore ignore rule unless explicitly retired |
 
 ## 7. Merge decision log
@@ -648,6 +716,13 @@ Append one row for every upstream merge. Never delete old rows.
 | 2026-12-08 | `01eff91a` | `2c379c8d` | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-12-11 | `ab0b280fcdabb1509adfb4c2b3031a3d5fb7618e` | this merge | `FP-001`–`FP-017` | none | module/import conflict resolutions; FP-017 refresh interval compatibility | PASS | Cline |
 | 2026-12-19 | `91d5cce379c2f5ad91ade49765eb5c0a6cafd102` | this merge | `FP-001`–`FP-018` | none | module/import conflict resolutions; fork RBAC, OIDC-group policy parsing, disabled-user guard, legacy config aliases | PASS | Cline |
+
+Feature addition (2026-12-20): `FP-019` pending registration approval was added
+outside an upstream merge. It adds `GET /api/v1/auth/pending`, the
+`PendingRegistrations` state snapshot, the Headplane `pendingRegistrations`
+live-store resource, the `/api/registrations` action route, and the
+`PendingRegistrations` popup. No upstream merge was involved; the preservation
+audit and `pnpm run check:fork` pass.
 
 Notes for the 2026-12-19 `91d5cce37` merge:
 
