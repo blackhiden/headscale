@@ -128,6 +128,22 @@ migration path.
 - **FR-8.3**: Pages that depend on newer endpoints (e.g. DERP status) show a
   compatibility notice instead of failing when the server is too old.
 
+### FR-9: Pending registration approval
+
+- **FR-9.1**: `GET /api/v1/auth/pending` lists interactive node registrations
+  waiting for an administrator's decision, returning the auth ID, hostname, OS,
+  requested tags, machine key, node key, and expiry. The endpoint requires an
+  admin API key or the `devices:core` OAuth scope.
+- **FR-9.2**: Headplane polls the endpoint through its live store and pushes
+  changes over the existing `/events/live` SSE stream.
+- **FR-9.3**: Administrators with `write_machines` see a popup with the pending
+  registration details, choose a Headscale user, and accept or reject it. Accept
+  calls `POST /api/v1/auth/register`; reject calls `POST /api/v1/auth/reject`.
+- **FR-9.4**: Both decisions are recorded in the Headplane audit log
+  (`machine.register` / `machine.reject`).
+- **FR-9.5**: On Headscale versions without the endpoint, Headplane treats the
+  pending list as empty and hides the popup.
+
 ## Non-Functional Requirements
 
 ### NFR-1: Compatibility

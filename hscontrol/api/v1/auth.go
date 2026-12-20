@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/blackhiden/headscale/hscontrol/db"
+	"github.com/blackhiden/headscale/hscontrol/scope"
 	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util"
@@ -33,6 +35,27 @@ type AuthApproveRequestBody struct {
 type AuthRejectRequestBody struct {
 	AuthID string `json:"authId,omitempty"`
 }
+
+// PendingRegistration is a pending interactive node registration waiting for
+// an administrator to accept or reject it.
+type PendingRegistration struct {
+	AuthID        string    `doc:"Registration auth ID"       json:"authId"`
+	Hostname      string    `doc:"Requested hostname"         json:"hostname"`
+	OS            string    `doc:"Client operating system"    json:"os"`
+	RequestedTags []string  `doc:"Tags requested by the node" json:"requestedTags" nullable:"false"`
+	MachineKey    string    `doc:"Machine public key"         json:"machineKey"`
+	NodeKey       string    `doc:"Node public key"            json:"nodeKey"`
+	ExpiresAt     time.Time `doc:"When the request expires"   json:"expiresAt"`
+}
+
+type (
+	listPendingRegistrationsInput  struct{}
+	listPendingRegistrationsOutput struct {
+		Body struct {
+			Registrations []PendingRegistration `json:"registrations" nullable:"false"`
+		}
+	}
+)
 
 type (
 	authRegisterInput struct {
@@ -134,6 +157,40 @@ func registerAuth(api huma.API, b Backend) {
 		}
 
 		return &authRejectOutput{}, nil
+	})
+
+	huma.Register(api, requireScope(huma.Operation{
+		OperationID: "listPendingRegistrations",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/auth/pending",
+		Summary:     "List pending node registrations",
+		Description: "Lists interactive node registrations waiting for an " +
+			"administrator to accept or reject them.",
+		Tags:     []string{"Auth"},
+		Security: bearerAuth,
+	}, scope.DevicesCore), func(_ context.Context, _ *listPendingRegistrationsInput) (*listPendingRegistrationsOutput, error) {
+		pending := b.State.PendingRegistrations()
+		out := &listPendingRegistrationsOutput{}
+		out.Body.Registrations = make([]PendingRegistration, 0, len(pending))
+
+		for _, p := range pending {
+			tags := p.RequestedTags
+			if tags == nil {
+				tags = []string{}
+			}
+
+			out.Body.Registrations = append(out.Body.Registrations, PendingRegistration{
+				AuthID:        p.AuthID.Raw(),
+				Hostname:      p.Hostname,
+				OS:            p.OS,
+				RequestedTags: tags,
+				MachineKey:    p.MachineKey,
+				NodeKey:       p.NodeKey,
+				ExpiresAt:     p.ExpiresAt,
+			})
+		}
+
+		return out, nil
 	})
 }
 
