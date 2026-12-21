@@ -646,16 +646,17 @@ func (h *Headscale) handleRegisterInteractive(
 			Msg("Received registration request with empty hostname, generated default")
 	}
 
-	authRegReq := types.NewRegisterAuthRequest(
-		registrationDataFromRequest(req, machineKey),
-	)
+	regData := registrationDataFromRequest(req, machineKey)
+	authRegReq := types.NewRegisterAuthRequest(regData)
 
 	err = h.state.SetAuthCacheEntry(authID, authRegReq)
 	if err != nil {
 		return nil, authAdmissionError(err)
 	}
 
-	log.Info().Msgf("starting node registration using auth id: %s", authID.Hidden())
+	log.Info().
+		Str("hostname", regData.Hostname).
+		Msgf("starting node registration using auth id: %s", authID.Hidden())
 
 	return &tailcfg.RegisterResponse{
 		AuthURL: h.authProvider.RegisterURL(authID),

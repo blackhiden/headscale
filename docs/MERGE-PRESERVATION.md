@@ -514,7 +514,7 @@ notes and the decision log.
   `machineKey`, `nodeKey`, `expiresAt`. The auth ID is returned raw because the
   authenticated administrator needs it to accept or reject; it is never logged.
   Headplane polls the endpoint through the `pendingRegistrations` live-store
-  resource (2 s), pushes the change over the existing `/events/live` SSE stream,
+  resource (1 s), pushes the change over the existing `/events/live` SSE stream,
   and the app layout renders a modal popup for users with `write_machines`. The
   admin selects a Headscale user and submits `intent=accept` (calls
   `POST /api/v1/auth/register`) or `intent=reject` (calls
