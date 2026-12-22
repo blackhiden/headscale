@@ -1029,8 +1029,7 @@ type Tuning struct {
 
 	// RegisterCacheMaxEntries bounds pending registrations. At capacity,
 	// new registrations are refused without evicting pending ones; SSH
-	// checks have a small reserve beyond it. Zero uses the default. See
-	// [Pending authentication limits](https://headscale.net/stable/ref/registration/#pending-authentication-limits).
+	// checks have a small reserve beyond it. Zero uses the default.
 	RegisterCacheMaxEntries int `example:"4096" koanf:"register_cache_max_entries"`
 
 	// NodeStoreBatchSize is how many node changes are batched before the
@@ -1053,23 +1052,6 @@ func (t Tuning) BatcherWorkerCount() int {
 	}
 
 	return DefaultBatcherWorkers()
-}
-
-// DERPShuffleSeed seeds the DERP node order: dns.base_domain, or the
-// server_url host while dns.base_domain is [DefaultBaseDomain]. Empty
-// seeds randomly on each start.
-func (c *Config) DERPShuffleSeed() string {
-	if c.DNSConfig.BaseDomain != DefaultBaseDomain {
-		return c.DNSConfig.BaseDomain
-	}
-
-	// A shared default domain would give every such server the same relay order.
-	u, err := url.Parse(c.ServerURL)
-	if err != nil {
-		return ""
-	}
-
-	return u.Hostname()
 }
 
 // Domain returns the hostname/domain part of the [Config.ServerURL].

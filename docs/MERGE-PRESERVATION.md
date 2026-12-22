@@ -43,7 +43,7 @@ Stable IDs are used in conflict notes, commit messages, and the decision log.
 | `FP-016` | Headplane gitlink selection | Doni Arsy | Active | `headplane` gitlink, `pnpm run check:fork` |
 | `FP-017` | Legacy fork config key aliases | Denny Lastpaste | Active | `hscontrol/config/keys.go`, `applyLegacyAliases`, `derp.server.auto_update_enabled` |
 | `FP-018` | Headplane custom groups and notes | Denny Lastpaste | Active / DO NOT REMOVE | `headplane/app/server/annotations.ts`, `resource_annotations`, `update_metadata`, `resolveMachineAnnotation` |
-| `FP-019` | Pending registration approval | Denny Lastpaste | Active / DO NOT REMOVE | `hscontrol/api/v1/auth.go`, `GET /api/v1/auth/pending`, `PendingRegistrations`, `headplane/app/routes/api/registrations.ts`, `pendingRegistrationsResource`, `PendingRegistrations` |
+| `FP-019` | Pending registration approval | Denny Lastpaste | Active / DO NOT REMOVE | `hscontrol/api/v1/auth.go`, `GET /api/v1/auth/pending`, `PendingRegistrations`, `TestAPIV1AuthPendingFullRouter`, `headplane/app/routes/api/registrations.ts`, `pendingRegistrationsResource`, `PendingRegistrations`, `headplane/app/utils/live-data.tsx` |
 
 ## 2. Scope and attribution
 
@@ -489,8 +489,8 @@ notes and the decision log.
 - **Author:** Denny Lastpaste
 - **Status:** Active — **DO NOT REMOVE**
 - **Protected paths:** `hscontrol/state/state.go`,
-  `hscontrol/api/v1/auth.go`, `hscontrol/apiv1_auth_test.go`,
-  `hscontrol/state/auth_cache_test.go`,
+  `hscontrol/api/v1/auth.go`, `hscontrol/auth.go`,
+  `hscontrol/apiv1_auth_test.go`, `hscontrol/state/auth_cache_test.go`,
   `headplane/app/routes/api/registrations.ts`,
   `headplane/app/layout/pending-registrations.tsx`,
   `headplane/app/layout/app.tsx`,
@@ -500,6 +500,8 @@ notes and the decision log.
   `headplane/app/server/headscale/live-store.ts`,
   `headplane/app/server/context.ts`, `headplane/app/server/audit/index.ts`,
   `headplane/app/routes.ts`,
+  `headplane/app/routes/util/live.ts`,
+  `headplane/app/utils/live-data.tsx`,
   `headplane/tests/unit/headscale/auth-api.test.ts`,
   `headplane/tests/integration/headplane/machines.test.ts`,
   `headplane/scripts/check-fork-features.sh`,
@@ -507,12 +509,17 @@ notes and the decision log.
 - **Required tokens:** `PendingRegistrations`, `listPendingRegistrations`,
   `GET /api/v1/auth/pending`, `pendingRegistrationsResource`,
   `pendingRegistrationsSupported`, `v1/auth/pending`, `v1/auth/register`,
-  `v1/auth/reject`, `Incoming authentication`, `machine.reject`.
+  `v1/auth/reject`, `Incoming authentication`, `machine.reject`,
+  `TestAPIV1AuthPendingFullRouter`, `Sending SSE event`,
+  `serving pending registrations`, `needsRevalidateRef`, `hasConnectedRef`.
 - **Contract:** Headscale exposes `GET /api/v1/auth/pending` (admin API key or
   `devices:core` OAuth scope) listing interactive node registrations still
   waiting for a verdict: `authId`, `hostname`, `os`, `requestedTags`,
   `machineKey`, `nodeKey`, `expiresAt`. The auth ID is returned raw because the
   authenticated administrator needs it to accept or reject; it is never logged.
+  `TestAPIV1AuthPendingFullRouter` covers the endpoint through the full HTTP
+  router with a real API key, so a regression in routing or mounting fails the
+  test even if the Huma handler alone still works.
   Headplane polls the endpoint through the `pendingRegistrations` live-store
   resource (1 s), pushes the change over the existing `/events/live` SSE stream,
   and the app layout renders a modal popup for users with `write_machines`. The
@@ -520,24 +527,37 @@ notes and the decision log.
   `POST /api/v1/auth/register`) or `intent=reject` (calls
   `POST /api/v1/auth/reject`) to `/api/registrations`. Both actions are audited
   (`machine.register` / `machine.reject`). The capability
-  `pendingRegistrationsSupported` is true for fork builds (`1.x`) and unknown versions; `listPending()` treats a 404 as an
-  empty list so upstream Headscale degrades gracefully.
+  `pendingRegistrationsSupported` is true for fork builds (`1.x`) and unknown
+  versions; `listPending()` treats a 404 as an empty list so upstream Headscale
+  degrades gracefully.
+  For debugging, `app/routes/util/live.ts` logs every SSE event it sends
+  (`hello`, `changed`, heartbeat) and connect/disconnect at `info`, while
+  Headscale logs every pending response (`serving pending registrations` with
+  count and hostnames) and includes the hostname in
+  `starting node registration`.
+  `app/utils/live-data.tsx` must keep deferred revalidation
+  (`needsRevalidateRef`) and reconnect catch-up (`hasConnectedRef`): without
+  them a change that arrives mid-revalidation, or while a dialog pauses live
+  data, is lost until the pending list changes again.
 - **Conflict rule:** Keep the state method, the v1 endpoint, the live-store
   resource, the `/api/registrations` action route, the layout loader wiring, the
-  popup component, the capability flag, and the audit action. Upstream rewrites
-  of `hscontrol/api/v1/auth.go`, `hscontrol/state/state.go`,
-  `headplane/app/layout/app.tsx`, `headplane/app/server/context.ts`, or
+  popup component, the capability flag, the audit action, the SSE send logging,
+  and the deferred/reconnect revalidation in `live-data.tsx`. Upstream rewrites
+  of `hscontrol/api/v1/auth.go`, `hscontrol/state/state.go`, `hscontrol/auth.go`,
+  `headplane/app/layout/app.tsx`, `headplane/app/utils/live-data.tsx`,
+  `headplane/app/routes/util/live.ts`, `headplane/app/server/context.ts`, or
   `headplane/app/routes.ts` can silently drop them; merge by hand and re-apply.
   Never remove the `devices:core` scope from the pending endpoint.
 - **Restore:** `git checkout <last-good> -- hscontrol/state/state.go
-  hscontrol/api/v1/auth.go hscontrol/apiv1_auth_test.go
+  hscontrol/api/v1/auth.go hscontrol/auth.go hscontrol/apiv1_auth_test.go
   hscontrol/state/auth_cache_test.go`, then in `headplane`:
-  `git checkout <submodule-last-good> -- app/routes/api/registrations.ts app/layout/pending-registrations.tsx app/layout/app.tsx app/types/PendingRegistration.ts app/types/index.ts app/server/headscale/api/resources/auth.ts app/server/headscale/api/capabilities.ts app/server/headscale/live-store.ts app/server/context.ts app/server/audit/index.ts app/routes.ts tests/unit/headscale/auth-api.test.ts tests/integration/headplane/machines.test.ts scripts/check-fork-features.sh docs/MERGE-PRESERVATION.md`.
+  `git checkout <submodule-last-good> -- app/routes/api/registrations.ts app/layout/pending-registrations.tsx app/layout/app.tsx app/types/PendingRegistration.ts app/types/index.ts app/server/headscale/api/resources/auth.ts app/server/headscale/api/capabilities.ts app/server/headscale/live-store.ts app/server/context.ts app/server/audit/index.ts app/routes.ts app/routes/util/live.ts app/utils/live-data.tsx tests/unit/headscale/auth-api.test.ts tests/integration/headplane/machines.test.ts scripts/check-fork-features.sh docs/MERGE-PRESERVATION.md`.
   Also restore this file.
 - **Verify:** `go test ./hscontrol/state -run 'TestPendingRegistrations$'`;
   `go test ./hscontrol -run 'TestAPIV1AuthPending$'`;
+  `go test ./hscontrol -run 'TestAPIV1AuthPendingFullRouter$'`;
   `git -C headplane pnpm run check:fork`;
-  `git -C headplane pnpm exec vitest run --project unit tests/unit/headscale/auth-api.test.ts`;
+  `git -C headplane pnpm exec vitest run --project unit tests/unit/headscale/auth-api.test.ts tests/unit/routes/live.test.ts tests/unit/routes/live-loader.test.ts`;
   integration tests `tests/integration/headplane/machines.test.ts`.
 
 ## 4. One-Command Preservation Audit
@@ -573,6 +593,8 @@ for p in \
   headplane/app/routes/api/registrations.ts \
   headplane/app/layout/pending-registrations.tsx \
   headplane/app/types/PendingRegistration.ts \
+  headplane/app/routes/util/live.ts \
+  headplane/app/utils/live-data.tsx \
   headplane/scripts/check-fork-features.sh \
   headplane/docs/MERGE-PRESERVATION.md; do
   need_path "$p"
@@ -624,11 +646,17 @@ need_token headplane/app/routes/machines/overview.tsx 'filterGroup'
 need_token headplane/app/routes/users/overview.tsx 'filterGroup'
 need_token headplane/app/components/metadata-dialog.tsx 'update_metadata'
 need_token hscontrol/api/v1/auth.go 'listPendingRegistrations'
+need_token hscontrol/api/v1/auth.go 'serving pending registrations'
+need_token hscontrol/auth.go 'starting node registration'
+need_token hscontrol/apiv1_auth_test.go 'TestAPIV1AuthPendingFullRouter'
 need_token hscontrol/state/state.go 'PendingRegistrations'
 need_token headplane/app/routes/api/registrations.ts 'pendingRegistrationsResource'
 need_token headplane/app/layout/pending-registrations.tsx 'Incoming authentication'
 need_token headplane/app/server/headscale/live-store.ts 'pendingRegistrationsResource'
 need_token headplane/app/server/headscale/api/resources/auth.ts 'v1/auth/pending'
+need_token headplane/app/routes/util/live.ts 'Sending SSE event'
+need_token headplane/app/utils/live-data.tsx 'needsRevalidateRef'
+need_token headplane/app/utils/live-data.tsx 'hasConnectedRef'
 need_token headplane/package.json 'check:fork'
 
 echo "HEAD gitlink:  $(git ls-tree HEAD headplane)"
@@ -699,6 +727,7 @@ go test ./hscontrol/...
 | `docs/MERGE-PRESERVATION.md` deleted | `FP-013` | Restore from backup branch or git history |
 | Custom Groups/Note columns, `resource_annotations`, or `update_metadata` absent | `FP-018` | Restore annotation service/migration, re-apply route/action/UI changes, and run `git -C headplane pnpm run check:fork` |
 | `/api/v1/auth/pending`, `PendingRegistrations`, or the pending popup absent | `FP-019` | Restore state method, v1 endpoint, live-store resource, `/api/registrations` action, and popup; run `git -C headplane pnpm run check:fork` |
+| `TestAPIV1AuthPendingFullRouter`, `Sending SSE event`, or `needsRevalidateRef` absent | `FP-019` | Restore full-router test, SSE send logging, and deferred/reconnect revalidation; run `git -C headplane pnpm run check:fork` |
 | `*.md` removed from `.gitignore` | `FP-015` | Restore ignore rule unless explicitly retired |
 
 ## 7. Merge decision log
@@ -715,6 +744,7 @@ Append one row for every upstream merge. Never delete old rows.
 | 2026-12-08 | `01eff91a` | `2c379c8d` | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-12-11 | `ab0b280fcdabb1509adfb4c2b3031a3d5fb7618e` | this merge | `FP-001`–`FP-017` | none | module/import conflict resolutions; FP-017 refresh interval compatibility | PASS | Cline |
 | 2026-12-19 | `91d5cce379c2f5ad91ade49765eb5c0a6cafd102` | this merge | `FP-001`–`FP-018` | none | module/import conflict resolutions; fork RBAC, OIDC-group policy parsing, disabled-user guard, legacy config aliases | PASS | Cline |
+| 2026-12-22 | `69349bdcd3f301592a8c364491109876859ac257` | this merge | `FP-001`–`FP-019` | none | module/import conflict resolutions; go.mod/go.sum reconciled with upstream dependencies; generated clients/config docs refreshed; headplane gitlink bumped to `49ff162c` for FP-019 preservation updates | PASS | Cline |
 
 Feature addition (2026-12-20): `FP-019` pending registration approval was added
 outside an upstream merge. It adds `GET /api/v1/auth/pending`, the
@@ -722,6 +752,13 @@ outside an upstream merge. It adds `GET /api/v1/auth/pending`, the
 live-store resource, the `/api/registrations` action route, and the
 `PendingRegistrations` popup. No upstream merge was involved; the preservation
 audit and `pnpm run check:fork` pass.
+Follow-up (2026-12-21): `TestAPIV1AuthPendingFullRouter` covers the endpoint
+through the full HTTP router; `app/routes/util/live.ts` logs every SSE event
+(`Sending SSE event`), Headscale logs each pending response
+(`serving pending registrations`) and the registration hostname, and
+`app/utils/live-data.tsx` defers a revalidation that arrives mid-flight and
+catches up on reconnect. The capability accepts fork `1.x` versions. Rebuild
+both containers after pulling the changes.
 
 Notes for the 2026-12-19 `91d5cce37` merge:
 
@@ -758,6 +795,58 @@ Notes for the 2026-12-19 `91d5cce37` merge:
   files), and `hscontrol/updatecheck` (`TestFetchRemoteShortCommit_Success`,
   `TestFetchRemoteLatestRelease_Success` — test expects `blackhiden`, code
   defaults to `arsydoni4326-alt`).
+- Follow-up work: none for fork feature preservation.
+
+Notes for the 2026-12-22 `69349bdcd` merge:
+
+- Upstream changes accepted: Go 1.27.5 and dependency updates, ML-DSA OIDC ID
+  token support, the auth key terminology rename, `--columns='*'`, extra DNS
+  record validation, DERP node order seeded by the Noise public key, `/admin`
+  approval help gated by `node.device_approval`, tagged-node restart handling,
+  and the 0.29.9 changelog.
+- Upstream changes rejected to preserve fork behavior: none. The fork's module
+  path, v1 RBAC, OIDC groups, legacy config aliases, QR registration, webhooks,
+  update check, server info, readiness, and pending registration approval were
+  kept.
+- Features explicitly retired: none. The fork's deletion of
+  `.github/workflows/version-bump.yml` (`FP-015`) was kept; upstream's
+  modification of that file was not restored.
+- Conflicts resolved: `.github/workflows/release.yml` (fork job structure and
+  artifact upload plus upstream's Nix installer bump), `go.mod`/`go.sum`
+  (upstream dependency graph with the fork module path and direct
+  `skip2/go-qrcode`), `hscontrol/config/check_test.go` and
+  `hscontrol/tasks_test.go` (fork module path plus upstream imports), and
+  `hscontrol/oidc_mldsa_test.go` (fork module path). `gen/client/v2/client.gen.go`
+  was regenerated with `make client` (oapi-codegen v2.9.0 drops `omitempty` on
+  optional fields), `flakehashes.json` with `go run ./cmd/vendorhash update`,
+  and the config docs with `go generate ./hscontrol/types/`.
+- The `headplane` gitlink moved from `3920377808231d0ee6dc7e4cf2f8fa9b95eddbdb`
+  to `49ff162c8442f10cb14c83210d210c9e9367fd7c` to include the FP-019
+  preservation contract, check-script, and test updates; `pnpm run check:fork`
+  PASS.
+- Validation: preservation audit PASS; `git diff --check` PASS;
+  `pnpm run check:fork` PASS; `go build ./cmd/headscale` PASS; `go vet ./...`
+  PASS; `go test -gcflags='-e' -run '^$' ./...` PASS;
+  `go test ./hscontrol/state`, `./hscontrol/types`, `./hscontrol/qr`,
+  `./hscontrol/policy/v2`, and focused `hscontrol` API tests PASS. Pre-existing
+  failures that reproduce on pre-merge `71f13f93c`: `hscontrol/config`
+  (`TestBadConfigs`, `TestConfigCompat`, `TestRoundTrip` — missing
+  `testdata/bad` and `testdata/compat`), `hscontrol/db`
+  (`TestMigrationsKeepTheirSchema` — fork migrations lack golden files),
+  `hscontrol/updatecheck` (`TestFetchRemoteShortCommit_Success`,
+  `TestFetchRemoteLatestRelease_Success` — test expects `blackhiden`, code
+  defaults to `arsydoni4326-alt`), `hscontrol` v1 parity tests
+  (`TestAPIV1AuthRegister`, `TestAPIV1NodeGet`, `TestAPIV1NodeList`,
+  `TestAPIV1NodeRegister`, `TestAPIV1ListPreAuthKeys`, `TestAPIV1CreateUser`,
+  `TestAPIV1RenameUser`, `TestAPIV1ListUsers` — goldens lack the fork's
+  `disabled` user field), `TestWebAuthPagesCarryTheID` (page prints
+  `--auth-id` flags while the test expects positional arguments),
+  `hscontrol/api/headscale/v0` (`TestRegistrationErrorsAnswered` — fork
+  `ErrUserDisabled` is not listed), `hscontrol/api/v1` (`TestEveryFileMarked` —
+  fork-added v1 files lack the `TODO(0.33)` mark), and `hscontrol/servertest`
+  (`TestAPIv2`/`TestAPIv2DeviceApproval` need `tscli`/`tofu` from the nix dev
+  shell; the full package exceeds the 10m default timeout, while
+  `TestLogoutReloginWithPollChurn` passes alone).
 - Follow-up work: none for fork feature preservation.
 
 Notes for the 2026-12-08 `01eff91a` merge:
@@ -934,11 +1023,10 @@ integration, build defines, the QR scanner, and custom groups/notes.
 ## 9. Known limitations and current discrepancies
 
 - The `headplane` gitlink recorded in `HEAD` is
-  `7d6616b9d6fbfb76846d5cc832c7ccb306695c8f`, but the checked-out submodule
-  worktree is at `92dc744e077834f7c9346dffebfef5c635cdccb8`
-  (`git submodule status` shows a leading `+`). The nested worktree is clean and
-  retains the JWT/IAP feature delta; do not reset or discard it without an
-  explicit decision about which commit is authoritative.
+  `49ff162c8442f10cb14c83210d210c9e9367fd7c` and the checked-out submodule
+  worktree matches it. The nested worktree retains the JWT/IAP feature delta;
+  do not reset or discard it without an explicit decision about which commit is
+  authoritative.
 - The submodule has no Doni-authored commits; preservation there means keeping
   the selected gitlink and the features it represents.
 - Some docs still describe the superseded multi-user local-auth design and the
