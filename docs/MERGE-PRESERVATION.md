@@ -744,6 +744,7 @@ Append one row for every upstream merge. Never delete old rows.
 | 2026-12-08 | `01eff91a` | `2c379c8d` | `FP-001`–`FP-017` | none | none | PASS | Cline |
 | 2026-12-11 | `ab0b280fcdabb1509adfb4c2b3031a3d5fb7618e` | this merge | `FP-001`–`FP-017` | none | module/import conflict resolutions; FP-017 refresh interval compatibility | PASS | Cline |
 | 2026-12-19 | `91d5cce379c2f5ad91ade49765eb5c0a6cafd102` | this merge | `FP-001`–`FP-018` | none | module/import conflict resolutions; fork RBAC, OIDC-group policy parsing, disabled-user guard, legacy config aliases | PASS | Cline |
+| 2026-12-22 | `69349bdcd3f301592a8c364491109876859ac257` | this merge | `FP-001`–`FP-019` | none | module/import conflict resolutions; go.mod/go.sum reconciled with upstream dependencies; generated clients/config docs refreshed; headplane gitlink bumped to `49ff162c` for FP-019 preservation updates | PASS | Cline |
 
 Feature addition (2026-12-20): `FP-019` pending registration approval was added
 outside an upstream merge. It adds `GET /api/v1/auth/pending`, the
@@ -794,6 +795,58 @@ Notes for the 2026-12-19 `91d5cce37` merge:
   files), and `hscontrol/updatecheck` (`TestFetchRemoteShortCommit_Success`,
   `TestFetchRemoteLatestRelease_Success` — test expects `blackhiden`, code
   defaults to `arsydoni4326-alt`).
+- Follow-up work: none for fork feature preservation.
+
+Notes for the 2026-12-22 `69349bdcd` merge:
+
+- Upstream changes accepted: Go 1.27.5 and dependency updates, ML-DSA OIDC ID
+  token support, the auth key terminology rename, `--columns='*'`, extra DNS
+  record validation, DERP node order seeded by the Noise public key, `/admin`
+  approval help gated by `node.device_approval`, tagged-node restart handling,
+  and the 0.29.9 changelog.
+- Upstream changes rejected to preserve fork behavior: none. The fork's module
+  path, v1 RBAC, OIDC groups, legacy config aliases, QR registration, webhooks,
+  update check, server info, readiness, and pending registration approval were
+  kept.
+- Features explicitly retired: none. The fork's deletion of
+  `.github/workflows/version-bump.yml` (`FP-015`) was kept; upstream's
+  modification of that file was not restored.
+- Conflicts resolved: `.github/workflows/release.yml` (fork job structure and
+  artifact upload plus upstream's Nix installer bump), `go.mod`/`go.sum`
+  (upstream dependency graph with the fork module path and direct
+  `skip2/go-qrcode`), `hscontrol/config/check_test.go` and
+  `hscontrol/tasks_test.go` (fork module path plus upstream imports), and
+  `hscontrol/oidc_mldsa_test.go` (fork module path). `gen/client/v2/client.gen.go`
+  was regenerated with `make client` (oapi-codegen v2.9.0 drops `omitempty` on
+  optional fields), `flakehashes.json` with `go run ./cmd/vendorhash update`,
+  and the config docs with `go generate ./hscontrol/types/`.
+- The `headplane` gitlink moved from `3920377808231d0ee6dc7e4cf2f8fa9b95eddbdb`
+  to `49ff162c8442f10cb14c83210d210c9e9367fd7c` to include the FP-019
+  preservation contract, check-script, and test updates; `pnpm run check:fork`
+  PASS.
+- Validation: preservation audit PASS; `git diff --check` PASS;
+  `pnpm run check:fork` PASS; `go build ./cmd/headscale` PASS; `go vet ./...`
+  PASS; `go test -gcflags='-e' -run '^$' ./...` PASS;
+  `go test ./hscontrol/state`, `./hscontrol/types`, `./hscontrol/qr`,
+  `./hscontrol/policy/v2`, and focused `hscontrol` API tests PASS. Pre-existing
+  failures that reproduce on pre-merge `71f13f93c`: `hscontrol/config`
+  (`TestBadConfigs`, `TestConfigCompat`, `TestRoundTrip` — missing
+  `testdata/bad` and `testdata/compat`), `hscontrol/db`
+  (`TestMigrationsKeepTheirSchema` — fork migrations lack golden files),
+  `hscontrol/updatecheck` (`TestFetchRemoteShortCommit_Success`,
+  `TestFetchRemoteLatestRelease_Success` — test expects `blackhiden`, code
+  defaults to `arsydoni4326-alt`), `hscontrol` v1 parity tests
+  (`TestAPIV1AuthRegister`, `TestAPIV1NodeGet`, `TestAPIV1NodeList`,
+  `TestAPIV1NodeRegister`, `TestAPIV1ListPreAuthKeys`, `TestAPIV1CreateUser`,
+  `TestAPIV1RenameUser`, `TestAPIV1ListUsers` — goldens lack the fork's
+  `disabled` user field), `TestWebAuthPagesCarryTheID` (page prints
+  `--auth-id` flags while the test expects positional arguments),
+  `hscontrol/api/headscale/v0` (`TestRegistrationErrorsAnswered` — fork
+  `ErrUserDisabled` is not listed), `hscontrol/api/v1` (`TestEveryFileMarked` —
+  fork-added v1 files lack the `TODO(0.33)` mark), and `hscontrol/servertest`
+  (`TestAPIv2`/`TestAPIv2DeviceApproval` need `tscli`/`tofu` from the nix dev
+  shell; the full package exceeds the 10m default timeout, while
+  `TestLogoutReloginWithPollChurn` passes alone).
 - Follow-up work: none for fork feature preservation.
 
 Notes for the 2026-12-08 `01eff91a` merge:
@@ -970,11 +1023,10 @@ integration, build defines, the QR scanner, and custom groups/notes.
 ## 9. Known limitations and current discrepancies
 
 - The `headplane` gitlink recorded in `HEAD` is
-  `7d6616b9d6fbfb76846d5cc832c7ccb306695c8f`, but the checked-out submodule
-  worktree is at `92dc744e077834f7c9346dffebfef5c635cdccb8`
-  (`git submodule status` shows a leading `+`). The nested worktree is clean and
-  retains the JWT/IAP feature delta; do not reset or discard it without an
-  explicit decision about which commit is authoritative.
+  `49ff162c8442f10cb14c83210d210c9e9367fd7c` and the checked-out submodule
+  worktree matches it. The nested worktree retains the JWT/IAP feature delta;
+  do not reset or discard it without an explicit decision about which commit is
+  authoritative.
 - The submodule has no Doni-authored commits; preservation there means keeping
   the selected gitlink and the features it represents.
 - Some docs still describe the superseded multi-user local-auth design and the

@@ -20,8 +20,8 @@ node is owned by a Headscale user and a tagged node is owned by a tag. Tagged de
 
 ## Registration methods
 
-There are two main ways to register new nodes, [web authentication](#web-authentication) and [registration with a pre
-authenticated key](#pre-authenticated-key). Both methods can be used to register personal and tagged nodes.
+There are two main ways to register new nodes, [web authentication](#web-authentication) and [registration with an auth
+key](#auth-key). Both methods can be used to register personal and tagged nodes.
 
 ### Web authentication
 
@@ -94,11 +94,11 @@ headscale users create <USER>
     listed as "online" in the output of `headscale nodes list`. The `OWNER` column displays the tags that own the
     node.
 
-### Pre authenticated key
+### Auth key
 
-Registration with a pre authenticated key (or auth key) is a non-interactive way to register a new node. The Headscale
-administrator creates a preauthkey upfront and this preauthkey can then be used to register a node non-interactively.
-Its best suited for automation.
+Registration with an auth key (or pre authenticated key) is a non-interactive way to register a new node. The Headscale
+administrator creates an auth key upfront and this auth key can then be used to register a node non-interactively. Its
+best suited for automation.
 
 === "Personal devices"
 
@@ -108,14 +108,14 @@ Its best suited for automation.
     headscale users create <USER>
     ```
 
-    Create a new pre authenticated key for your user, by name or by the `<USER_ID>` that `headscale users list` shows:
+    Create a new auth key for your user, either by user name or user id (see `headscale users list`):
 
     ```console
     headscale auth keys create <USER>
     ```
 
-    The above prints a pre authenticated key with the default settings (can be used once and is valid for one hour). Use
-    this auth key to register a node non-interactively:
+    The above prints an auth key with the default settings (can be used once and is valid for one hour). Use this auth
+    key to register a node non-interactively:
 
     ```console
     tailscale up --login-server <YOUR_HEADSCALE_URL> --auth-key <YOUR_AUTH_KEY>
@@ -126,16 +126,15 @@ Its best suited for automation.
 
 === "Tagged devices"
 
-    Create a new pre authenticated key owned by at least one tag, as a comma separated list:
+    Create a new auth key owned by at least one tag, as a comma separated list:
 
     ```console
     headscale auth keys create tag:<TAG>
     ```
 
-    The above prints a pre authenticated key with the default settings (can be used once and is valid for one hour). Use
-    this auth key to register a node non-interactively. You don't need to provide the `--advertise-tags` parameter as
-    the tags are automatically read from the pre authenticated key. Advertising a subset of the key's tags is accepted;
-    any other tag is rejected:
+    The above prints an auth key with the default settings (can be used once and is valid for one hour). Use this auth
+    key to register a node non-interactively. You don't need to provide the `--advertise-tags` parameter as the tags are
+    automatically read from the auth key. Advertising a subset of the key's tags is accepted; any other tag is rejected:
 
     ```console
     tailscale up --login-server <YOUR_HEADSCALE_URL> --auth-key <YOUR_AUTH_KEY>
@@ -158,8 +157,8 @@ A device that waits is registered and connected to Headscale, but it is not part
 peer sees it, its MagicDNS name does not resolve, it gets no DNS configuration or certificate, it serves no routes and the embedded DERP server refuses it when
 `derp.server.verify_clients` is on. On the device, `tailscale status` reports that
 it is not yet approved; it starts to work as soon as it is approved, without a new login.
-`tailscale up` prints a link to `<server_url>/admin`; Headscale serves a page there that tells an administrator how to
-approve the device.
+`tailscale up` prints a link to `<server_url>/admin`. Headscale shows approval instructions there when `node.device_approval`
+is enabled. When the setting is disabled, `/admin` returns `404`, even for a manually unapproved device.
 
 What happens to a new device depends on how it registers:
 
@@ -167,8 +166,8 @@ What happens to a new device depends on how it registers:
 | -------------------------------------------------- | ------------------------------------------------- |
 | [Web authentication](#web-authentication)          | Approved: `headscale auth register` is the review |
 | [OpenID Connect](oidc.md)                          | Waits                                             |
-| [Pre authenticated key](#pre-authenticated-key)    | Waits                                             |
-| Pre authenticated key created with `--preapproved` | Approved                                          |
+| [Auth key](#auth-key)                              | Waits                                             |
+| [Auth key](#auth-key) created with `--preapproved` | Approved                                          |
 
 List the devices that wait, approve one, or take an approval back:
 
