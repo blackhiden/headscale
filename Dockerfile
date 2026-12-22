@@ -15,8 +15,8 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
 COPY go.mod go.sum /go/src/headscale/
 RUN --mount=type=cache,target=/go/pkg/mod \
 	--mount=type=cache,target=/root/.cache/go-build \
-  set -eux; \
-  go mod download
+    set -eux; \
+    go mod download
 COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \

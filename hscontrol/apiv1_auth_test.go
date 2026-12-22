@@ -3,10 +3,13 @@
 package hscontrol
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/stretchr/testify/assert"
@@ -170,6 +173,51 @@ func TestAPIV1AuthPending(t *testing.T) {
 	assert.NotEmpty(t, got.Registrations[0].MachineKey)
 	assert.NotEmpty(t, got.Registrations[0].NodeKey)
 	assert.NotEmpty(t, got.Registrations[0].ExpiresAt)
+}
+
+// TestAPIV1AuthPendingFullRouter proves the pending endpoint is reachable
+// through the full HTTP router with a real API key, not only the Huma handler.
+func TestAPIV1AuthPendingFullRouter(t *testing.T) {
+	app := createTestApp(t)
+	handler := app.HTTPHandler()
+
+	expiry := time.Now().Add(time.Hour)
+	apiKey, _, err := app.state.CreateAPIKey(&expiry)
+	require.NoError(t, err)
+
+	authID := types.MustAuthID()
+	seedAuthRequest(
+		"alice",
+		authID,
+		key.NewMachine().Public(),
+		key.NewNode().Public(),
+		key.NewDisco().Public(),
+		"laptop",
+	)(t, app)
+
+	req := httptest.NewRequestWithContext(
+		context.Background(),
+		http.MethodGet,
+		"/api/v1/auth/pending",
+		nil,
+	)
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+
+	var got struct {
+		Registrations []struct {
+			AuthID   string `json:"authId"`
+			Hostname string `json:"hostname"`
+		} `json:"registrations"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	require.Len(t, got.Registrations, 1)
+	assert.Equal(t, authID.Raw(), got.Registrations[0].AuthID)
+	assert.Equal(t, "laptop", got.Registrations[0].Hostname)
 }
 
 // TestAPIV1AuthAnsweredOnce: v1 answers an auth request once. The ID of an

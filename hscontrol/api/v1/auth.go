@@ -14,6 +14,7 @@ import (
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/rs/zerolog/log"
 )
 
 func init() {
@@ -170,6 +171,16 @@ func registerAuth(api huma.API, b Backend) {
 		Security: bearerAuth,
 	}, scope.DevicesCore), func(_ context.Context, _ *listPendingRegistrationsInput) (*listPendingRegistrationsOutput, error) {
 		pending := b.State.PendingRegistrations()
+		hostnames := make([]string, 0, len(pending))
+		for _, p := range pending {
+			hostnames = append(hostnames, p.Hostname)
+		}
+
+		log.Info().
+			Int("count", len(pending)).
+			Strs("hostnames", hostnames).
+			Msg("serving pending registrations")
+
 		out := &listPendingRegistrationsOutput{}
 		out.Body.Registrations = make([]PendingRegistration, 0, len(pending))
 
