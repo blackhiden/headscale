@@ -2649,6 +2649,58 @@ func (s *State) SetApprovedRoutes(
 	return s.SetApprovedRoutesIf(nodeID, routes, "")
 }
 
+// PendingRoute is a route a node announces that is not yet approved.
+type PendingRoute struct {
+	NodeID    types.NodeID
+	NodeName  string
+	GivenName string
+	UserID    types.UserID
+	UserName  string
+	Route     netip.Prefix
+	IsExit    bool
+}
+
+// PendingRoutes returns the announced routes that are not approved, ordered by
+// node ID and route. Exit routes are included.
+func (s *State) PendingRoutes() []PendingRoute {
+	nodes := s.nodeStore.ListNodes()
+	out := make([]PendingRoute, 0)
+
+	for _, node := range nodes.All() {
+		approved := make(map[netip.Prefix]struct{})
+		for _, route := range node.AllApprovedRoutes() {
+			approved[route] = struct{}{}
+		}
+
+		owner := node.Owner()
+		for _, route := range node.AnnouncedRoutes().AsSlice() {
+			if _, ok := approved[route]; ok {
+				continue
+			}
+
+			out = append(out, PendingRoute{
+				NodeID:    node.ID(),
+				NodeName:  node.Hostname(),
+				GivenName: node.GivenName(),
+				UserID:    types.UserID(owner.ID()),
+				UserName:  owner.Username(),
+				Route:     route,
+				IsExit:    tsaddr.IsExitRoute(route),
+			})
+		}
+	}
+
+	slices.SortFunc(out, func(a, b PendingRoute) int {
+		if a.NodeID != b.NodeID {
+			return cmp.Compare(a.NodeID, b.NodeID)
+		}
+
+		return a.Route.Compare(b.Route)
+	})
+
+	return out
+}
+
 // SetApprovedRoutesIf is [State.SetApprovedRoutes] when the node still has
 // revision; else it writes nothing and returns [ErrNodeRevisionChanged].
 func (s *State) SetApprovedRoutesIf(

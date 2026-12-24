@@ -15,10 +15,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blackhiden/headscale/hscontrol/scope"
 	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/blackhiden/headscale/hscontrol/util"
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/rs/zerolog/log"
 	"tailscale.com/net/tsaddr"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
@@ -87,6 +89,26 @@ type SetTagsRequestBody struct {
 type SetApprovedRoutesRequestBody struct {
 	Routes []string `json:"routes,omitempty"`
 }
+
+// PendingRoute is a route a node announces that is not yet approved.
+type PendingRoute struct {
+	NodeID    string `json:"nodeId"`
+	NodeName  string `json:"nodeName"`
+	GivenName string `json:"givenName"`
+	UserID    string `json:"userId"`
+	UserName  string `json:"userName"`
+	Route     string `json:"route"`
+	IsExit    bool   `json:"isExit"`
+}
+
+type (
+	listPendingRoutesInput  struct{}
+	listPendingRoutesOutput struct {
+		Body struct {
+			Routes []PendingRoute `json:"routes" nullable:"false"`
+		}
+	}
+)
 
 // DebugCreateNodeRequestBody mirrors v1.DebugCreateNodeRequest.
 type DebugCreateNodeRequestBody struct {
@@ -783,6 +805,44 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 
 		out := &nodeOutput{}
 		out.Body.Node = nodeFromView(echoNode.View())
+
+		return out, nil
+	})
+
+	huma.Register(api, requireScope(huma.Operation{
+		OperationID: "listPendingRoutes",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/node/routes/pending",
+		Summary:     "List pending route advertisements",
+		Description: "Lists routes announced by nodes that are not yet approved.",
+		Tags:        []string{"Nodes"},
+		Security:    bearerAuth,
+	}, scope.DevicesCore), func(_ context.Context, _ *listPendingRoutesInput) (*listPendingRoutesOutput, error) {
+		pending := b.State.PendingRoutes()
+		routes := make([]string, 0, len(pending))
+		for _, p := range pending {
+			routes = append(routes, p.Route.String())
+		}
+
+		log.Info().
+			Int("count", len(pending)).
+			Strs("routes", routes).
+			Msg("serving pending routes")
+
+		out := &listPendingRoutesOutput{}
+		out.Body.Routes = make([]PendingRoute, 0, len(pending))
+
+		for _, p := range pending {
+			out.Body.Routes = append(out.Body.Routes, PendingRoute{
+				NodeID:    formatID(p.NodeID),
+				NodeName:  p.NodeName,
+				GivenName: p.GivenName,
+				UserID:    formatID(p.UserID),
+				UserName:  p.UserName,
+				Route:     p.Route.String(),
+				IsExit:    p.IsExit,
+			})
+		}
 
 		return out, nil
 	})

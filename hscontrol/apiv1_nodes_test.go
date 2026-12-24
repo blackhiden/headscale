@@ -5,6 +5,7 @@ package hscontrol
 import (
 	"encoding/json"
 	"net/http"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -911,6 +912,70 @@ func TestAPIV1NodeSetApprovedRoutes(t *testing.T) {
 			}
 		})
 	})
+}
+
+func TestAPIV1NodePendingRoutes(t *testing.T) {
+	h := newAPIV1Harness(t)
+	seedNodes(newNodeSeed("alice", "router"))(t, h.app)
+
+	node, ok := h.app.state.GetNodeByID(1)
+	require.True(t, ok)
+
+	route := netip.MustParsePrefix("10.0.0.0/24")
+	approved := netip.MustParsePrefix("10.0.1.0/24")
+	exit := netip.MustParsePrefix("0.0.0.0/0")
+
+	_, err := h.app.state.UpdateNodeFromMapRequest(1, tailcfg.MapRequest{
+		NodeKey:  node.NodeKey(),
+		DiscoKey: node.DiscoKey(),
+		Hostinfo: &tailcfg.Hostinfo{
+			Hostname:    "router",
+			RoutableIPs: []netip.Prefix{route, approved, exit},
+		},
+	})
+	require.NoError(t, err)
+
+	_, _, err = h.app.state.SetApprovedRoutes(1, []netip.Prefix{approved})
+	require.NoError(t, err)
+
+	res := h.callHuma(http.MethodGet, "/api/v1/node/routes/pending", nil)
+	require.Equal(t, http.StatusOK, res.status, string(res.body))
+
+	var got struct {
+		Routes []struct {
+			NodeID    string `json:"nodeId"`
+			NodeName  string `json:"nodeName"`
+			GivenName string `json:"givenName"`
+			UserID    string `json:"userId"`
+			UserName  string `json:"userName"`
+			Route     string `json:"route"`
+			IsExit    bool   `json:"isExit"`
+		} `json:"routes"`
+	}
+	require.NoError(t, json.Unmarshal(res.body, &got))
+	require.Len(t, got.Routes, 2)
+
+	byRoute := map[string]struct {
+		NodeID   string
+		UserName string
+		IsExit   bool
+	}{}
+	for _, r := range got.Routes {
+		byRoute[r.Route] = struct {
+			NodeID   string
+			UserName string
+			IsExit   bool
+		}{r.NodeID, r.UserName, r.IsExit}
+	}
+
+	require.Contains(t, byRoute, "10.0.0.0/24")
+	assert.Equal(t, "1", byRoute["10.0.0.0/24"].NodeID)
+	assert.Equal(t, "alice", byRoute["10.0.0.0/24"].UserName)
+	assert.False(t, byRoute["10.0.0.0/24"].IsExit)
+
+	require.Contains(t, byRoute, "0.0.0.0/0")
+	assert.True(t, byRoute["0.0.0.0/0"].IsExit)
+	assert.NotContains(t, byRoute, "10.0.1.0/24")
 }
 
 func TestAPIV1NodeRegister(t *testing.T) {

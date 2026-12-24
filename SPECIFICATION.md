@@ -144,6 +144,23 @@ migration path.
 - **FR-9.5**: On Headscale versions without the endpoint, Headplane treats the
   pending list as empty and hides the popup.
 
+### FR-10: Pending route approval
+
+- **FR-10.1**: `GET /api/v1/node/routes/pending` lists routes announced by nodes
+  that are not approved, returning the node ID, node name, given name, user ID,
+  user name, route, and whether it is an exit route. The endpoint requires an
+  admin API key or the `devices:core` OAuth scope.
+- **FR-10.2**: Headplane polls the endpoint through its live store and pushes
+  changes over the existing `/events/live` SSE stream.
+- **FR-10.3**: Administrators with `write_machines` see a popup with the route,
+  machine, and owner details, and accept or reject it. Accept calls
+  `POST /api/v1/node/{id}/approve_routes`; reject records the route in
+  Headplane's `rejected_routes` table so it is not offered again.
+- **FR-10.4**: Both decisions are recorded in the Headplane audit log
+  (`machine.routes` / `machine.route_reject`).
+- **FR-10.5**: On Headscale versions without the endpoint, Headplane treats the
+  pending list as empty and hides the popup.
+
 ## Non-Functional Requirements
 
 ### NFR-1: Compatibility

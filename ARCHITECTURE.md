@@ -162,6 +162,17 @@ The frontend features:
 4. Accept calls `POST /api/v1/auth/register`; reject calls
    `POST /api/v1/auth/reject`. Both decisions are audited.
 
+### Pending route approval
+
+1. Headscale exposes routes announced by nodes that are not approved at
+   `GET /api/v1/node/routes/pending` (admin API key or `devices:core` scope).
+2. Headplane polls the endpoint through the `pendingRoutes` live-store resource
+   and pushes changes over the existing `/events/live` SSE stream.
+3. The app layout renders a popup for administrators with `write_machines`.
+   The administrator accepts or rejects the route through `/api/routes`.
+4. Accept calls `POST /api/v1/node/{id}/approve_routes`; reject records the
+   route in Headplane's `rejected_routes` table. Both decisions are audited.
+
 ## Key Design Decisions
 
 | Decision                                  | Rationale                                                                        | Trade-off                                                                 |

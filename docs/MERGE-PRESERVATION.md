@@ -44,6 +44,7 @@ Stable IDs are used in conflict notes, commit messages, and the decision log.
 | `FP-017` | Legacy fork config key aliases | Denny Lastpaste | Active | `hscontrol/config/keys.go`, `applyLegacyAliases`, `derp.server.auto_update_enabled` |
 | `FP-018` | Headplane custom groups and notes | Denny Lastpaste | Active / DO NOT REMOVE | `headplane/app/server/annotations.ts`, `resource_annotations`, `update_metadata`, `resolveMachineAnnotation` |
 | `FP-019` | Pending registration approval | Denny Lastpaste | Active / DO NOT REMOVE | `hscontrol/api/v1/auth.go`, `GET /api/v1/auth/pending`, `PendingRegistrations`, `TestAPIV1AuthPendingFullRouter`, `headplane/app/routes/api/registrations.ts`, `pendingRegistrationsResource`, `PendingRegistrations`, `headplane/app/utils/live-data.tsx` |
+| `FP-020` | Pending route approval | Denny Lastpaste | Active / DO NOT REMOVE | `hscontrol/api/v1/nodes.go`, `GET /api/v1/node/routes/pending`, `PendingRoutes`, `TestAPIV1NodePendingRoutes`, `headplane/app/routes/api/routes.ts`, `pendingRoutesResource`, `rejected_routes`, `PendingRoutes` |
 
 ## 2. Scope and attribution
 
@@ -560,6 +561,73 @@ notes and the decision log.
   `git -C headplane pnpm exec vitest run --project unit tests/unit/headscale/auth-api.test.ts tests/unit/routes/live.test.ts tests/unit/routes/live-loader.test.ts`;
   integration tests `tests/integration/headplane/machines.test.ts`.
 
+### FP-020 — Pending route approval
+
+- **Author:** Denny Lastpaste
+- **Status:** Active — **DO NOT REMOVE**
+- **Protected paths:** `hscontrol/state/state.go`,
+  `hscontrol/api/v1/nodes.go`, `hscontrol/state/autoapprove_test.go`,
+  `hscontrol/apiv1_nodes_test.go`,
+  `headplane/app/routes/api/routes.ts`,
+  `headplane/app/layout/pending-routes.tsx`,
+  `headplane/app/layout/pending-registrations.tsx`,
+  `headplane/app/layout/app.tsx`,
+  `headplane/app/types/PendingRoute.ts`,
+  `headplane/app/server/headscale/api/resources/nodes.ts`,
+  `headplane/app/server/headscale/api/capabilities.ts`,
+  `headplane/app/server/headscale/live-store.ts`,
+  `headplane/app/server/rejected-routes.ts`,
+  `headplane/app/server/db/schema.ts`,
+  `headplane/app/server/context.ts`, `headplane/app/server/audit/index.ts`,
+  `headplane/app/routes.ts`, `headplane/app/routes/audit/overview.tsx`,
+  `headplane/app/utils/live-data.tsx`, `headplane/app/components/dialog.tsx`,
+  `headplane/drizzle/20261221000000_add_rejected_routes/migration.sql`,
+  `headplane/tests/unit/headscale/routes-api.test.ts`,
+  `headplane/tests/integration/headplane/machines.test.ts`,
+  `headplane/scripts/check-fork-features.sh`,
+  `headplane/docs/MERGE-PRESERVATION.md`, `docs/MERGE-PRESERVATION.md`.
+- **Required tokens:** `PendingRoutes`, `listPendingRoutes`,
+  `GET /api/v1/node/routes/pending`, `pendingRoutesResource`,
+  `pendingRoutesSupported`, `v1/node/routes/pending`,
+  `Incoming route advertisement`, `machine.route_reject`, `rejected_routes`,
+  `rejectedRoutesContext`, `routeKey`, `TestAPIV1NodePendingRoutes`,
+  `TestPendingRoutes`.
+- **Contract:** Headscale exposes `GET /api/v1/node/routes/pending` (admin API
+  key or `devices:core` OAuth scope) listing routes announced by nodes that are
+  not approved: `nodeId`, `nodeName`, `givenName`, `userId`, `userName`,
+  `route`, `isExit`. `State.PendingRoutes()` computes announced minus
+  `AllApprovedRoutes()` and includes exit routes. Headplane polls the endpoint
+  through the `pendingRoutes` live-store resource (1 s), pushes the change over
+  `/events/live`, and the app layout renders a `PendingRoutes` popup for users
+  with `write_machines`. The admin accepts (calls
+  `POST /api/v1/node/{id}/approve_routes` with the route appended) or rejects
+  (records the route in Headplane's `rejected_routes` table so it is not offered
+  again). Both actions are audited (`machine.routes` / `machine.route_reject`).
+  The capability `pendingRoutesSupported` is true for fork builds (`1.x`) and
+  unknown versions; `listPendingRoutes()` treats a 404 as an empty list.
+  `LiveDataProvider` pause/resume is reference-counted and `Dialog` pauses on
+  open and resumes on cleanup, so the registration and route popups do not
+  cancel each other's pause.
+- **Conflict rule:** Keep the state method, the v1 endpoint, the live-store
+  resource, the `/api/routes` action route, the `PendingRoutes` popup, the
+  `rejected_routes` table and service, the capability flag, and the audit
+  action. Upstream rewrites of `hscontrol/api/v1/nodes.go`,
+  `hscontrol/state/state.go`, `headplane/app/layout/app.tsx`,
+  `headplane/app/utils/live-data.tsx`, `headplane/app/components/dialog.tsx`,
+  `headplane/app/server/context.ts`, or `headplane/app/routes.ts` can silently
+  drop them; merge by hand and re-apply. Never remove the `devices:core` scope
+  from the pending endpoint.
+- **Restore:** `git checkout <last-good> -- hscontrol/state/state.go
+  hscontrol/api/v1/nodes.go hscontrol/state/autoapprove_test.go
+  hscontrol/apiv1_nodes_test.go`, then in `headplane`:
+  `git checkout <submodule-last-good> -- app/routes/api/routes.ts app/layout/pending-routes.tsx app/layout/pending-registrations.tsx app/layout/app.tsx app/types/PendingRoute.ts app/types/index.ts app/server/headscale/api/resources/nodes.ts app/server/headscale/api/capabilities.ts app/server/headscale/live-store.ts app/server/rejected-routes.ts app/server/db/schema.ts app/server/context.ts app/server/audit/index.ts app/routes.ts app/routes/audit/overview.tsx app/utils/live-data.tsx app/components/dialog.tsx drizzle/20261221000000_add_rejected_routes tests/unit/headscale/routes-api.test.ts tests/integration/headplane/machines.test.ts scripts/check-fork-features.sh docs/MERGE-PRESERVATION.md`.
+  Also restore this file.
+- **Verify:** `go test ./hscontrol/state -run 'TestPendingRoutes$'`;
+  `go test ./hscontrol -run 'TestAPIV1NodePendingRoutes$'`;
+  `git -C headplane pnpm run check:fork`;
+  `git -C headplane pnpm exec vitest run --project unit tests/unit/headscale/routes-api.test.ts`;
+  integration tests `tests/integration/headplane/machines.test.ts`.
+
 ## 4. One-Command Preservation Audit
 
 Run this immediately after resolving merge conflicts and before committing the
@@ -595,6 +663,11 @@ for p in \
   headplane/app/types/PendingRegistration.ts \
   headplane/app/routes/util/live.ts \
   headplane/app/utils/live-data.tsx \
+  headplane/app/routes/api/routes.ts \
+  headplane/app/layout/pending-routes.tsx \
+  headplane/app/types/PendingRoute.ts \
+  headplane/app/server/rejected-routes.ts \
+  headplane/drizzle/20261221000000_add_rejected_routes/migration.sql \
   headplane/scripts/check-fork-features.sh \
   headplane/docs/MERGE-PRESERVATION.md; do
   need_path "$p"
@@ -657,6 +730,16 @@ need_token headplane/app/server/headscale/api/resources/auth.ts 'v1/auth/pending
 need_token headplane/app/routes/util/live.ts 'Sending SSE event'
 need_token headplane/app/utils/live-data.tsx 'needsRevalidateRef'
 need_token headplane/app/utils/live-data.tsx 'hasConnectedRef'
+need_token hscontrol/api/v1/nodes.go 'listPendingRoutes'
+need_token hscontrol/state/state.go 'PendingRoutes'
+need_token hscontrol/apiv1_nodes_test.go 'TestAPIV1NodePendingRoutes'
+need_token headplane/app/routes/api/routes.ts 'pendingRoutesResource'
+need_token headplane/app/layout/pending-routes.tsx 'Incoming route advertisement'
+need_token headplane/app/server/headscale/live-store.ts 'pendingRoutesResource'
+need_token headplane/app/server/headscale/api/resources/nodes.ts 'v1/node/routes/pending'
+need_token headplane/app/server/rejected-routes.ts 'rejectedRoutes'
+need_token headplane/app/server/db/schema.ts 'rejected_routes'
+need_token headplane/app/server/audit/index.ts 'machine.route_reject'
 need_token headplane/package.json 'check:fork'
 
 echo "HEAD gitlink:  $(git ls-tree HEAD headplane)"
@@ -728,6 +811,7 @@ go test ./hscontrol/...
 | Custom Groups/Note columns, `resource_annotations`, or `update_metadata` absent | `FP-018` | Restore annotation service/migration, re-apply route/action/UI changes, and run `git -C headplane pnpm run check:fork` |
 | `/api/v1/auth/pending`, `PendingRegistrations`, or the pending popup absent | `FP-019` | Restore state method, v1 endpoint, live-store resource, `/api/registrations` action, and popup; run `git -C headplane pnpm run check:fork` |
 | `TestAPIV1AuthPendingFullRouter`, `Sending SSE event`, or `needsRevalidateRef` absent | `FP-019` | Restore full-router test, SSE send logging, and deferred/reconnect revalidation; run `git -C headplane pnpm run check:fork` |
+| `/api/v1/node/routes/pending`, `PendingRoutes`, `rejected_routes`, or the route popup absent | `FP-020` | Restore state method, v1 endpoint, live-store resource, `/api/routes` action, `rejected_routes` migration/service, and popup; run `git -C headplane pnpm run check:fork` |
 | `*.md` removed from `.gitignore` | `FP-015` | Restore ignore rule unless explicitly retired |
 
 ## 7. Merge decision log
@@ -760,6 +844,15 @@ through the full HTTP router; `app/routes/util/live.ts` logs every SSE event
 `app/utils/live-data.tsx` defers a revalidation that arrives mid-flight and
 catches up on reconnect. The capability accepts fork `1.x` versions. Rebuild
 both containers after pulling the changes.
+
+Feature addition (2026-12-22): `FP-020` pending route approval was added
+outside an upstream merge. It adds `GET /api/v1/node/routes/pending`, the
+`PendingRoutes` state snapshot, the Headplane `pendingRoutes` live-store
+resource, the `/api/routes` action route, the `PendingRoutes` popup, and the
+`rejected_routes` table/service. `LiveDataProvider` pause/resume is now
+reference-counted and `Dialog` pauses on open and resumes on cleanup so the
+registration and route popups do not cancel each other. No upstream merge was
+involved; the preservation audit and `pnpm run check:fork` pass.
 
 Notes for the 2026-12-24 `69349bdcd` sync:
 
