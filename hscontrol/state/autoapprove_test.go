@@ -13,6 +13,49 @@ import (
 	"tailscale.com/types/key"
 )
 
+func TestPendingRoutes(t *testing.T) {
+	_, s, nodeID := persistTestSetup(t)
+	t.Cleanup(func() { _ = s.Close() })
+
+	route := netip.MustParsePrefix("10.0.0.0/24")
+	approved := netip.MustParsePrefix("10.0.1.0/24")
+	exit := netip.MustParsePrefix("0.0.0.0/0")
+
+	nv, ok := s.GetNodeByID(nodeID)
+	require.True(t, ok)
+
+	_, err := s.UpdateNodeFromMapRequest(nodeID, tailcfg.MapRequest{
+		NodeKey:  nv.NodeKey(),
+		DiscoKey: nv.DiscoKey(),
+		Hostinfo: &tailcfg.Hostinfo{
+			Hostname:    nv.Hostname(),
+			RoutableIPs: []netip.Prefix{route, approved, exit},
+		},
+	})
+	require.NoError(t, err)
+
+	_, _, err = s.SetApprovedRoutes(nodeID, []netip.Prefix{approved})
+	require.NoError(t, err)
+
+	pending := s.PendingRoutes()
+	require.Len(t, pending, 2)
+
+	byRoute := map[netip.Prefix]PendingRoute{}
+	for _, p := range pending {
+		byRoute[p.Route] = p
+	}
+
+	require.Contains(t, byRoute, route)
+	assert.Equal(t, nodeID, byRoute[route].NodeID)
+	assert.Equal(t, nv.Hostname(), byRoute[route].NodeName)
+	assert.Equal(t, "persist-user", byRoute[route].UserName)
+	assert.False(t, byRoute[route].IsExit)
+
+	require.Contains(t, byRoute, exit)
+	assert.True(t, byRoute[exit].IsExit)
+	assert.NotContains(t, byRoute, approved)
+}
+
 // TestRouteApprovalWaitsForAnnouncement: approvers run when the announced
 // set changes, over every announced route, and neither on a policy reload
 // nor on a report that keeps the routes.
