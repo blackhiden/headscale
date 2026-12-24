@@ -745,6 +745,7 @@ Append one row for every upstream merge. Never delete old rows.
 | 2026-12-11 | `ab0b280fcdabb1509adfb4c2b3031a3d5fb7618e` | this merge | `FP-001`–`FP-017` | none | module/import conflict resolutions; FP-017 refresh interval compatibility | PASS | Cline |
 | 2026-12-19 | `91d5cce379c2f5ad91ade49765eb5c0a6cafd102` | this merge | `FP-001`–`FP-018` | none | module/import conflict resolutions; fork RBAC, OIDC-group policy parsing, disabled-user guard, legacy config aliases | PASS | Cline |
 | 2026-12-22 | `69349bdcd3f301592a8c364491109876859ac257` | this merge | `FP-001`–`FP-019` | none | module/import conflict resolutions; go.mod/go.sum reconciled with upstream dependencies; generated clients/config docs refreshed; headplane gitlink bumped to `49ff162c` for FP-019 preservation updates | PASS | Cline |
+| 2026-12-24 | `69349bdcd3f301592a8c364491109876859ac257` | none (already up to date) | `FP-001`–`FP-019` | none | none | PASS | Cline |
 
 Feature addition (2026-12-20): `FP-019` pending registration approval was added
 outside an upstream merge. It adds `GET /api/v1/auth/pending`, the
@@ -759,6 +760,26 @@ through the full HTTP router; `app/routes/util/live.ts` logs every SSE event
 `app/utils/live-data.tsx` defers a revalidation that arrives mid-flight and
 catches up on reconnect. The capability accepts fork `1.x` versions. Rebuild
 both containers after pulling the changes.
+
+Notes for the 2026-12-24 `69349bdcd` sync:
+
+- `upstream/main` was already an ancestor of `dev` (merge base
+  `69349bdcd3f301592a8c364491109876859ac257`), so `git merge upstream/main`
+  reported "Already up to date" and no merge commit was created.
+- Upstream changes accepted: none; there was nothing new upstream.
+- Upstream changes rejected to preserve fork behavior: none.
+- Features explicitly retired: none.
+- The `headplane` gitlink remained `49ff162c8442f10cb14c83210d210c9e9367fd7c`.
+  The submodule worktree carries an uncommitted local delta (`2ee560f64`,
+  Headplane `v1.0.26` merged into its `dev`); it was left untouched and not
+  included in the release.
+- Validation: preservation audit PASS; `pnpm run check:fork` PASS;
+  `go build ./cmd/headscale` PASS; `go vet ./...` PASS;
+  `go test -gcflags='-e' -run '^$' ./...` PASS.
+- Release result: `v1.1.18` created from `dev` via `git flow release start
+  1.1.18` (branch `release/1.1.18`), merged into `main`, tagged `v1.1.18`,
+  back-merged into `dev`, and the release branch was deleted.
+- Follow-up work: none for fork feature preservation.
 
 Notes for the 2026-12-19 `91d5cce37` merge:
 
