@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.27.4-trixie AS builder
+FROM golang:latest AS builder
 ARG APP_VERSION=
 ARG APP_COMMIT=
 ARG BUILD_DATE=
