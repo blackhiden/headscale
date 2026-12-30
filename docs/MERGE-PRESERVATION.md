@@ -608,6 +608,11 @@ notes and the decision log.
   `LiveDataProvider` pause/resume is reference-counted and `Dialog` pauses on
   open and resumes on cleanup, so the registration and route popups do not
   cancel each other's pause.
+  `headplane/app/server/context.ts` must register `pendingRoutesResource` in
+  `createLiveStore([...])`; without it `get()` throws
+  `LiveStore: unknown resource "pendingRoutes"`, the layout loader swallows the
+  error, and the popup silently never appears. `check:fork` and
+  `merge-preservation.test.ts` guard this registration.
 - **Conflict rule:** Keep the state method, the v1 endpoint, the live-store
   resource, the `/api/routes` action route, the `PendingRoutes` popup, the
   `rejected_routes` table and service, the capability flag, and the audit
@@ -615,8 +620,9 @@ notes and the decision log.
   `hscontrol/state/state.go`, `headplane/app/layout/app.tsx`,
   `headplane/app/utils/live-data.tsx`, `headplane/app/components/dialog.tsx`,
   `headplane/app/server/context.ts`, or `headplane/app/routes.ts` can silently
-  drop them; merge by hand and re-apply. Never remove the `devices:core` scope
-  from the pending endpoint.
+  drop them; merge by hand and re-apply. In particular, keep
+  `pendingRoutesResource` in the `createLiveStore([...])` array in
+  `context.ts`. Never remove the `devices:core` scope from the pending endpoint.
 - **Restore:** `git checkout <last-good> -- hscontrol/state/state.go
   hscontrol/api/v1/nodes.go hscontrol/state/autoapprove_test.go
   hscontrol/apiv1_nodes_test.go`, then in `headplane`:
@@ -853,6 +859,17 @@ resource, the `/api/routes` action route, the `PendingRoutes` popup, and the
 reference-counted and `Dialog` pauses on open and resumes on cleanup so the
 registration and route popups do not cancel each other. No upstream merge was
 involved; the preservation audit and `pnpm run check:fork` pass.
+
+Fix (2026-12-29): the pending route popup never appeared because
+`pendingRoutesResource` was defined in `live-store.ts` but never added to the
+`createLiveStore([...])` array in `headplane/app/server/context.ts`. The layout
+loader's `get()` threw `LiveStore: unknown resource "pendingRoutes"`, the
+`catch` swallowed it, and `pendingRoutes` stayed empty. Added the resource to
+`createLiveStore`, plus guards in `scripts/check-fork-features.sh` and
+`tests/unit/auth/merge-preservation.test.ts` that assert `context.ts` contains
+`pendingRoutesResource` and `rejectedRoutesContext`. The Headscale endpoint and
+state method were intact; the upstream merge did not touch `context.ts` or
+`live-store.ts`.
 
 Notes for the 2026-12-24 `69349bdcd` sync:
 
