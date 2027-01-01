@@ -4,6 +4,7 @@
     "node": {
       "approvedRoutes": [],
       "availableRoutes": [],
+      "clientVersion": "",
       "createdAt": "\u003ctimestamp\u003e",
       "discoKey": "\u003csecret\u003e",
       "ephemeral": false,
@@ -19,12 +20,15 @@
       "name": "regnode",
       "nodeKey": "\u003csecret\u003e",
       "online": false,
+      "os": "",
       "preAuthKey": null,
+      "problems": [],
       "registerMethod": "REGISTER_METHOD_CLI",
       "subnetRoutes": [],
       "tags": [],
       "user": {
         "createdAt": "\u003ctimestamp\u003e",
+        "disabled": false,
         "displayName": "",
         "email": "",
         "id": "1",

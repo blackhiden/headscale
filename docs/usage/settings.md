@@ -21,6 +21,11 @@ All settings are stored securely and persist across login sessions.
 2. Click **Settings** in the navigation bar (top-right after login)
 3. You'll see the Settings page with multiple sections
 
+Administrators also see **Settings → Administration**, which contains the
+local administrator account, Headscale API key, API key management, and
+technical information. The separate **Admin** tab was merged into Settings so
+there is one entry point for settings and administration.
+
 ---
 
 ## Settings Sections
@@ -175,6 +180,23 @@ Set an optional display name for your Headplane profile.
 
 ---
 
+### Administration
+
+Administrators see an **Administration** entry in the Settings navigation. It
+opens the administration panel, which manages the local administrator account
+and Headscale API keys:
+
+- **Reset Password** — Change the local administrator password
+- **Headscale API Key** — Update the key Headplane uses to connect to Headscale
+- **API Key Management** — Create and delete Headscale API keys
+- **Technical Info** — View Headscale and Headplane runtime details
+- **Edit Profile** — Open the local administrator profile page
+
+The administration panel is only available in single local administrator mode
+and requires administrator access.
+
+---
+
 ## Security Considerations
 
 The Settings system is designed with security in mind:
@@ -203,6 +225,7 @@ The Settings system is designed with security in mind:
 ### Data Storage
 
 - Settings are stored in Headplane's SQLite database (separate from Headscale)
+- Profile settings (username, display name, avatar, theme) are read from the database at startup; values not yet saved fall back to `config.yaml`, so the config file does not need to be writable
 - Single-row constraint enforces single-user model (Phase 13b)
 - Automatic cleanup of expired sessions every 5 minutes
 

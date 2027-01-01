@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/blackhiden/headscale/hscontrol/state"
 	"github.com/blackhiden/headscale/hscontrol/types"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
@@ -34,14 +35,24 @@ var (
 
 // WebhookDispatcher handles sending webhook notifications for events.
 type WebhookDispatcher struct {
-	app *Headscale
+	state *state.State
+
+	// retryBaseDelay is the first backoff between delivery attempts; zero
+	// uses webhookRetryBaseDelay. Tests set it to keep retries fast.
+	retryBaseDelay time.Duration
 }
 
 // NewWebhookDispatcher creates a new webhook dispatcher.
-func NewWebhookDispatcher(app *Headscale) *WebhookDispatcher {
+func NewWebhookDispatcher(st *state.State) *WebhookDispatcher {
 	return &WebhookDispatcher{
-		app: app,
+		state: st,
 	}
+}
+
+// Dispatch hands a lifecycle event to the configured webhooks. Delivery runs
+// asynchronously so callers never wait on the network.
+func (wd *WebhookDispatcher) Dispatch(eventType types.WebhookEventType, data any) {
+	go wd.dispatch(eventType, data)
 }
 
 // DispatchNodeUp sends notifications when a node comes online.
@@ -90,11 +101,15 @@ func (wd *WebhookDispatcher) DispatchAlertFiring(alertName, severity string, lab
 
 // dispatch is the internal method that sends webhook requests.
 func (wd *WebhookDispatcher) dispatch(eventType types.WebhookEventType, data any) {
+	if wd.state == nil {
+		return
+	}
+
 	timer := prometheus.NewTimer(webhookDispatchDuration.WithLabelValues(string(eventType)))
 	defer timer.ObserveDuration()
 
 	// Get webhooks for this event type
-	webhooks, err := wd.app.state.ListWebhooksForEvent(eventType)
+	webhooks, err := wd.state.ListWebhooksForEvent(eventType)
 	if err != nil {
 		log.Error().
 			Err(err).
@@ -134,13 +149,46 @@ func (wd *WebhookDispatcher) dispatch(eventType types.WebhookEventType, data any
 	}
 }
 
-// sendWebhook sends a single webhook request.
+const (
+	// webhookMaxAttempts bounds delivery attempts for one event.
+	webhookMaxAttempts = 3
+	// webhookRetryBaseDelay is the first backoff between attempts; each
+	// later attempt waits twice as long.
+	webhookRetryBaseDelay = time.Second
+)
+
+// sendWebhook sends a single webhook request, retrying transient failures
+// with exponential backoff.
 func (wd *WebhookDispatcher) sendWebhook(webhook *types.Webhook, payloadJSON []byte, eventType types.WebhookEventType) {
 	timeout := time.Duration(webhook.TimeoutSeconds) * time.Second
 	if timeout == 0 {
 		timeout = 10 * time.Second
 	}
 
+	delay := wd.retryBaseDelay
+	if delay <= 0 {
+		delay = webhookRetryBaseDelay
+	}
+
+	for attempt := 1; attempt <= webhookMaxAttempts; attempt++ {
+		ok, retry := wd.sendWebhookOnce(webhook, payloadJSON, eventType, timeout)
+		if ok || !retry || attempt == webhookMaxAttempts {
+			return
+		}
+
+		time.Sleep(delay)
+		delay *= 2
+	}
+}
+
+// sendWebhookOnce makes one delivery attempt. ok reports success; retry
+// reports whether a failure is transient.
+func (wd *WebhookDispatcher) sendWebhookOnce(
+	webhook *types.Webhook,
+	payloadJSON []byte,
+	eventType types.WebhookEventType,
+	timeout time.Duration,
+) (ok, retry bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
@@ -155,7 +203,7 @@ func (wd *WebhookDispatcher) sendWebhook(webhook *types.Webhook, payloadJSON []b
 			Msg("Failed to create webhook request")
 		webhookDispatchTotal.WithLabelValues(string(eventType), "request_error").Inc()
 
-		return
+		return false, false
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -199,7 +247,7 @@ func (wd *WebhookDispatcher) sendWebhook(webhook *types.Webhook, payloadJSON []b
 			Msg("Failed to send webhook")
 		webhookDispatchTotal.WithLabelValues(string(eventType), "send_error").Inc()
 
-		return
+		return false, true
 	}
 	defer resp.Body.Close()
 
@@ -214,17 +262,21 @@ func (wd *WebhookDispatcher) sendWebhook(webhook *types.Webhook, payloadJSON []b
 			Int("status_code", resp.StatusCode).
 			Msg("Webhook sent successfully")
 		webhookDispatchTotal.WithLabelValues(string(eventType), "success").Inc()
-	} else {
-		log.Warn().
-			Uint("webhook_id", webhook.ID).
-			Str("webhook_name", webhook.Name).
-			Str("webhook_url", webhook.URL).
-			Str("event_type", string(eventType)).
-			Int("status_code", resp.StatusCode).
-			Str("response_body", string(bodyBytes)).
-			Msg("Webhook returned non-2xx status")
-		webhookDispatchTotal.WithLabelValues(string(eventType), "http_error").Inc()
+
+		return true, false
 	}
+
+	log.Warn().
+		Uint("webhook_id", webhook.ID).
+		Str("webhook_name", webhook.Name).
+		Str("webhook_url", webhook.URL).
+		Str("event_type", string(eventType)).
+		Int("status_code", resp.StatusCode).
+		Str("response_body", string(bodyBytes)).
+		Msg("Webhook returned non-2xx status")
+	webhookDispatchTotal.WithLabelValues(string(eventType), "http_error").Inc()
+
+	return false, resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
 }
 
 // computeHMAC computes an HMAC-SHA256 signature of the payload.

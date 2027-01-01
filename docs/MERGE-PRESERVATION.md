@@ -45,6 +45,9 @@ Stable IDs are used in conflict notes, commit messages, and the decision log.
 | `FP-018` | Headplane custom groups and notes | Denny Lastpaste | Active / DO NOT REMOVE | `headplane/app/server/annotations.ts`, `resource_annotations`, `update_metadata`, `resolveMachineAnnotation` |
 | `FP-019` | Pending registration approval | Denny Lastpaste | Active / DO NOT REMOVE | `hscontrol/api/v1/auth.go`, `GET /api/v1/auth/pending`, `PendingRegistrations`, `TestAPIV1AuthPendingFullRouter`, `headplane/app/routes/api/registrations.ts`, `pendingRegistrationsResource`, `PendingRegistrations`, `headplane/app/utils/live-data.tsx` |
 | `FP-020` | Pending route approval | Denny Lastpaste | Active / DO NOT REMOVE | `hscontrol/api/v1/nodes.go`, `GET /api/v1/node/routes/pending`, `PendingRoutes`, `TestAPIV1NodePendingRoutes`, `headplane/app/routes/api/routes.ts`, `pendingRoutesResource`, `rejected_routes`, `PendingRoutes` |
+| `FP-021` | Headplane machine attention, inventory export, diagnostics | Denny Lastpaste | Active / DO NOT REMOVE | `headplane/app/utils/node-info.ts`, `needsUpdate`, `isExpiringSoon`, `AttentionSummary`, `ExportMenu`, `formatMachineDiagnostics` |
+| `FP-022` | Headplane policy history, notifications, status page, bulk actions, cleanup | Denny Lastpaste | Active / DO NOT REMOVE | `headplane/app/server/policy-history.ts`, `headplane/app/server/notifications.ts`, `headplane/app/routes/status/page.tsx`, `policy_history`, `notification_state`, `batch_approve`, `buildCleanupReport` |
+| `FP-023` | Headscale lifecycle webhooks and v1 node compatibility fields | Denny Lastpaste | Active / DO NOT REMOVE | `hscontrol/types/webhook.go`, `hscontrol/webhook.go`, `hscontrol/state/state.go`, `hscontrol/api/v1/nodes.go`, `node_registered`, `route_pending`, `user_disabled`, `clientVersion`, `problems` |
 
 ## 2. Scope and attribution
 
@@ -634,6 +637,139 @@ notes and the decision log.
   `git -C headplane pnpm exec vitest run --project unit tests/unit/headscale/routes-api.test.ts`;
   integration tests `tests/integration/headplane/machines.test.ts`.
 
+### FP-021 — Headplane machine attention, inventory export, and diagnostics
+
+- **Author:** Denny Lastpaste
+- **Status:** Active — **DO NOT REMOVE**
+- **Protected paths:**
+  `headplane/app/server/headscale/api/resources/nodes.ts`,
+  `headplane/app/types/Machine.ts`, `headplane/app/utils/node-info.ts`,
+  `headplane/app/utils/machine-overview.ts`,
+  `headplane/app/utils/machine-export.ts`,
+  `headplane/app/utils/machine-diagnostics.ts`,
+  `headplane/app/components/tags/Attention.tsx`,
+  `headplane/app/routes/machines/components/attention-summary.tsx`,
+  `headplane/app/routes/machines/components/software-overview.tsx`,
+  `headplane/app/routes/machines/components/export-menu.tsx`,
+  `headplane/app/routes/machines/components/machine-filters.tsx`,
+  `headplane/app/routes/machines/components/machine-row.tsx`,
+  `headplane/app/routes/machines/hooks/use-machine-filter-params.ts`,
+  `headplane/app/routes/machines/overview.tsx`,
+  `headplane/app/routes/machines/machine.tsx`,
+  `headplane/scripts/check-fork-features.sh`,
+  `headplane/docs/MERGE-PRESERVATION.md`, `docs/MERGE-PRESERVATION.md`.
+- **Required tokens:** `needsUpdate`, `isExpiringSoon`, `ATTENTION_MATCH`,
+  `AttentionSummary`, `SoftwareOverview`, `ExportMenu`, `buildInventoryRows`,
+  `formatMachineDiagnostics`, `attention-summary.tsx`, `machine-export.ts`.
+- **Contract:** Headplane's v0 node client fills `problems`, `updateAvailable`,
+  and `approved` on each machine. The Machines page computes attention
+  (`needsUpdate`, `isExpiringSoon`, `isUnapproved`, `hasProblems`), shows badges
+  on rows, an `Attention` filter (`attention` query parameter), a summary card
+  with counts, and a software overview with counts by Tailscale version and OS
+  plus machines behind the latest version. The filtered list exports as CSV or
+  JSON from the browser (no schema change), and the machine detail page copies
+  `formatMachineDiagnostics`, which includes version, OS, expiry, routes,
+  problems, and endpoints and never includes node, machine, or disco keys.
+- **Conflict rule:** Keep the v0 client fields (`problems`, `updateAvailable`,
+  `approved`) in `nodes.ts` and `Machine.ts` and the attention/export helpers.
+  Upstream rewrites of `app/routes/machines/overview.tsx`,
+  `app/routes/machines/machine.tsx`, `machine-row.tsx`, or
+  `app/server/headscale/api/resources/nodes.ts` can silently drop the imports
+  and wiring; merge by hand and re-apply.
+- **Restore:** `git -C headplane checkout <submodule-last-good> -- app/server/headscale/api/resources/nodes.ts app/types/Machine.ts app/utils/node-info.ts app/utils/machine-overview.ts app/utils/machine-export.ts app/utils/machine-diagnostics.ts app/components/tags/Attention.tsx app/routes/machines/components/attention-summary.tsx app/routes/machines/components/software-overview.tsx app/routes/machines/components/export-menu.tsx app/routes/machines/components/machine-filters.tsx app/routes/machines/components/machine-row.tsx app/routes/machines/hooks/use-machine-filter-params.ts app/routes/machines/overview.tsx app/routes/machines/machine.tsx tests/unit/utils/node-info.test.ts tests/unit/utils/machine-overview.test.ts tests/unit/utils/machine-export.test.ts tests/unit/utils/machine-diagnostics.test.ts tests/component/attention-summary.test.tsx scripts/check-fork-features.sh docs/MERGE-PRESERVATION.md`.
+  Also restore this file.
+- **Verify:** `git -C headplane pnpm run check:fork`;
+  `git -C headplane pnpm exec vitest run --project unit tests/unit/utils/node-info.test.ts tests/unit/utils/machine-overview.test.ts tests/unit/utils/machine-export.test.ts tests/unit/utils/machine-diagnostics.test.ts`;
+  `git -C headplane pnpm exec vitest run --project component tests/component/attention-summary.test.tsx`.
+
+### FP-022 — Headplane policy history, notifications, status page, bulk actions, and cleanup
+
+- **Author:** Denny Lastpaste
+- **Status:** Active — **DO NOT REMOVE**
+- **Protected paths:**
+  `headplane/app/server/policy-history.ts`,
+  `headplane/app/server/notifications.ts`,
+  `headplane/app/server/status-page.ts`,
+  `headplane/app/utils/status-page.ts`,
+  `headplane/app/utils/cleanup.ts`,
+  `headplane/app/routes/status/page.tsx`,
+  `headplane/app/routes/acls/components/policy-history.tsx`,
+  `headplane/app/routes/acls/components/cleanup-report.tsx`,
+  `headplane/drizzle/20270101000000_add_policy_history/migration.sql`,
+  `headplane/drizzle/20270101000001_add_notification_state/migration.sql`,
+  `headplane/app/routes/acls/acl-action.ts`,
+  `headplane/app/routes/acls/acl-loader.ts`,
+  `headplane/app/routes/acls/overview.tsx`,
+  `headplane/app/routes/machines/machine-actions.ts`,
+  `headplane/app/routes/machines/components/bulk-actions.tsx`,
+  `headplane/app/server/headscale/api/resources/nodes.ts`,
+  `headplane/app/server/headscale/api/capabilities.ts`,
+  `headplane/app/server/config/config-schema.ts`,
+  `headplane/app/server/context.ts`,
+  `headplane/app/routes.ts`,
+  `headplane/scripts/check-fork-features.sh`,
+  `headplane/docs/MERGE-PRESERVATION.md`, `docs/MERGE-PRESERVATION.md`.
+- **Required tokens:** `policy_history`, `notification_state`,
+  `createPolicyHistoryService`, `createNotificationService`,
+  `isStatusTokenValid`, `buildStatusSummary`, `buildCleanupReport`,
+  `batch_approve`, `batch_approve_routes`, `nodeApprovalSupported`,
+  `status_page`, `notifications`.
+- **Contract:** Every saved ACL policy version is stored in `policy_history`
+  with a timestamp and optional note; the ACL History tab compares and restores
+  versions (a restore is recorded as a new entry). The Cleanup tab reports
+  undeclared tags, ownerless tags, unused groups, and machines without expiry.
+  Optional `notifications` send pending registration/route and expiry/update
+  reminders to a generic webhook, ntfy, or Discord, deduplicated in
+  `notification_state`. Optional `status_page` serves a token-gated
+  `/status/<token>` page with aggregate data only. Bulk machine actions add
+  approve (v0 node approval endpoint) and approve routes.
+- **Conflict rule:** Keep the two migrations, the services, the ACL and machine
+  wiring, and the `notifications`/`status_page` config sections. Upstream
+  rewrites of `app/routes/acls/overview.tsx`, `app/routes/machines/overview.tsx`,
+  `app/routes/machines/components/bulk-actions.tsx`, `app/server/context.ts`,
+  `app/server/config/config-schema.ts`, or `app/routes.ts` can silently drop the
+  imports and wiring; merge by hand and re-apply.
+- **Restore:** `git -C headplane checkout <submodule-last-good> -- app/server/policy-history.ts app/server/notifications.ts app/server/status-page.ts app/utils/status-page.ts app/utils/cleanup.ts app/routes/status/page.tsx app/routes/acls/components/policy-history.tsx app/routes/acls/components/cleanup-report.tsx drizzle/20270101000000_add_policy_history drizzle/20270101000001_add_notification_state app/routes/acls/acl-action.ts app/routes/acls/acl-loader.ts app/routes/acls/overview.tsx app/routes/machines/machine-actions.ts app/routes/machines/components/bulk-actions.tsx app/server/headscale/api/resources/nodes.ts app/server/headscale/api/capabilities.ts app/server/config/config-schema.ts app/server/context.ts app/routes.ts tests/unit/server/policy-history.test.ts tests/unit/server/notifications.test.ts tests/unit/utils/status-page.test.ts tests/unit/utils/cleanup.test.ts tests/unit/headscale/routes-api.test.ts tests/component/bulk-actions.test.tsx scripts/check-fork-features.sh docs/MERGE-PRESERVATION.md`.
+  Also restore this file.
+- **Verify:** `git -C headplane pnpm run check:fork`;
+  `git -C headplane pnpm exec vitest run --project unit tests/unit/server/policy-history.test.ts tests/unit/server/notifications.test.ts tests/unit/utils/status-page.test.ts tests/unit/utils/cleanup.test.ts tests/unit/headscale/routes-api.test.ts`;
+  `git -C headplane pnpm exec vitest run --project component tests/component/bulk-actions.test.tsx`.
+
+### FP-023 — Headscale lifecycle webhooks and v1 node compatibility fields
+
+- **Author:** Denny Lastpaste
+- **Status:** Active — **DO NOT REMOVE**
+- **Protected paths:** `hscontrol/types/webhook.go`, `hscontrol/webhook.go`,
+  `hscontrol/state/state.go`, `hscontrol/state/approval.go`,
+  `hscontrol/api/v1/nodes.go`, `hscontrol/app.go`, `docs/usage/webhooks.md`,
+  `docs/MERGE-PRESERVATION.md`.
+- **Required tokens:** `node_registered`, `node_approved`, `node_expired`,
+  `node_deleted`, `route_pending`, `route_approved`, `user_disabled`,
+  `SetWebhookHook`, `emitWebhook`, `webhookMaxAttempts`, `clientVersion`,
+  `problems`.
+- **Contract:** Webhooks subscribe to node lifecycle events
+  (`node_registered`, `node_approved`, `node_expired`, `node_deleted`), route
+  lifecycle events (`route_pending`, `route_approved`), and `user_disabled`.
+  `State` emits them through `SetWebhookHook`; `NewHeadscale` installs the
+  dispatcher, which delivers asynchronously and retries transient failures
+  (network errors, `429`, `5xx`) up to three times with exponential backoff.
+  The deprecated v1 node response carries `clientVersion`, `os`, and
+  `problems` from the same sources as v0.
+- **Conflict rule:** Keep the new event types in `types/webhook.go`, the
+  `Dispatch`/retry path in `webhook.go`, the `webhookHook` field and
+  `emitWebhook` calls in `state`, the dispatcher wiring in `NewHeadscale`, and
+  the three v1 node fields. Upstream rewrites of `state.go`, `approval.go`,
+  `app.go`, or `api/v1/nodes.go` can drop the emits or fields; merge by hand
+  and re-apply.
+- **Restore:** `git checkout <last-good> -- hscontrol/types/webhook.go
+  hscontrol/webhook.go hscontrol/state/state.go hscontrol/state/approval.go
+  hscontrol/api/v1/nodes.go hscontrol/app.go hscontrol/webhook_test.go
+  docs/usage/webhooks.md docs/MERGE-PRESERVATION.md`.
+- **Verify:** `go test ./hscontrol -run
+  'TestWebhook|TestComputeHMAC|TestAllWebhookEventTypes|TestLifecycleWebhookEvents'`;
+  `go test ./hscontrol -run 'TestAPIV1Node|TestAPIV1AuthRegister'`;
+  `go test ./hscontrol/state`.
+
 ## 4. One-Command Preservation Audit
 
 Run this immediately after resolving merge conflicts and before committing the
@@ -674,6 +810,23 @@ for p in \
   headplane/app/types/PendingRoute.ts \
   headplane/app/server/rejected-routes.ts \
   headplane/drizzle/20261221000000_add_rejected_routes/migration.sql \
+  headplane/app/utils/machine-overview.ts \
+  headplane/app/utils/machine-export.ts \
+  headplane/app/utils/machine-diagnostics.ts \
+  headplane/app/components/tags/Attention.tsx \
+  headplane/app/routes/machines/components/attention-summary.tsx \
+  headplane/app/routes/machines/components/software-overview.tsx \
+  headplane/app/routes/machines/components/export-menu.tsx \
+  headplane/app/server/policy-history.ts \
+  headplane/app/server/notifications.ts \
+  headplane/app/server/status-page.ts \
+  headplane/app/utils/status-page.ts \
+  headplane/app/utils/cleanup.ts \
+  headplane/app/routes/status/page.tsx \
+  headplane/app/routes/acls/components/policy-history.tsx \
+  headplane/app/routes/acls/components/cleanup-report.tsx \
+  headplane/drizzle/20270101000000_add_policy_history/migration.sql \
+  headplane/drizzle/20270101000001_add_notification_state/migration.sql \
   headplane/scripts/check-fork-features.sh \
   headplane/docs/MERGE-PRESERVATION.md; do
   need_path "$p"
@@ -746,7 +899,33 @@ need_token headplane/app/server/headscale/api/resources/nodes.ts 'v1/node/routes
 need_token headplane/app/server/rejected-routes.ts 'rejectedRoutes'
 need_token headplane/app/server/db/schema.ts 'rejected_routes'
 need_token headplane/app/server/audit/index.ts 'machine.route_reject'
+need_token headplane/app/utils/node-info.ts 'ATTENTION_MATCH'
+need_token headplane/app/routes/machines/overview.tsx 'AttentionSummary'
+need_token headplane/app/routes/machines/machine.tsx 'formatMachineDiagnostics'
+need_token headplane/app/server/policy-history.ts 'createPolicyHistoryService'
+need_token headplane/app/server/notifications.ts 'createNotificationService'
+need_token headplane/app/server/status-page.ts 'isStatusTokenValid'
+need_token headplane/app/utils/status-page.ts 'buildStatusSummary'
+need_token headplane/app/utils/cleanup.ts 'buildCleanupReport'
+need_token headplane/app/routes/status/page.tsx 'isStatusTokenValid'
+need_token headplane/app/routes/acls/acl-action.ts 'policyHistory.record'
+need_token headplane/app/routes/acls/overview.tsx 'PolicyHistory'
+need_token headplane/app/routes/machines/machine-actions.ts 'batch_approve_routes'
+need_token headplane/app/routes/machines/components/bulk-actions.tsx 'batch_approve'
+need_token headplane/app/server/headscale/api/resources/nodes.ts 'headscale/v0/nodes'
+need_token headplane/app/server/headscale/api/capabilities.ts 'nodeApprovalSupported'
+need_token headplane/app/server/config/config-schema.ts 'status_page'
+need_token headplane/app/server/context.ts 'createNotificationService'
+need_token headplane/app/routes.ts '/status/:token'
 need_token headplane/package.json 'check:fork'
+need_token hscontrol/types/webhook.go 'node_registered'
+need_token hscontrol/types/webhook.go 'route_pending'
+need_token hscontrol/types/webhook.go 'user_disabled'
+need_token hscontrol/webhook.go 'webhookMaxAttempts'
+need_token hscontrol/state/state.go 'SetWebhookHook'
+need_token hscontrol/state/state.go 'emitWebhook'
+need_token hscontrol/api/v1/nodes.go 'clientVersion'
+need_token hscontrol/api/v1/nodes.go 'problems'
 
 echo "HEAD gitlink:  $(git ls-tree HEAD headplane)"
 echo "Submodule:     $(git submodule status)"
@@ -818,6 +997,7 @@ go test ./hscontrol/...
 | `/api/v1/auth/pending`, `PendingRegistrations`, or the pending popup absent | `FP-019` | Restore state method, v1 endpoint, live-store resource, `/api/registrations` action, and popup; run `git -C headplane pnpm run check:fork` |
 | `TestAPIV1AuthPendingFullRouter`, `Sending SSE event`, or `needsRevalidateRef` absent | `FP-019` | Restore full-router test, SSE send logging, and deferred/reconnect revalidation; run `git -C headplane pnpm run check:fork` |
 | `/api/v1/node/routes/pending`, `PendingRoutes`, `rejected_routes`, or the route popup absent | `FP-020` | Restore state method, v1 endpoint, live-store resource, `/api/routes` action, `rejected_routes` migration/service, and popup; run `git -C headplane pnpm run check:fork` |
+| Machine attention badges, Attention summary, export menu, or diagnostics button absent | `FP-021` | Restore the v0 node fields, attention/export/diagnostics helpers, and Machines wiring; run `git -C headplane pnpm run check:fork` |
 | `*.md` removed from `.gitignore` | `FP-015` | Restore ignore rule unless explicitly retired |
 
 ## 7. Merge decision log
@@ -859,6 +1039,14 @@ resource, the `/api/routes` action route, the `PendingRoutes` popup, and the
 reference-counted and `Dialog` pauses on open and resumes on cleanup so the
 registration and route popups do not cancel each other. No upstream merge was
 involved; the preservation audit and `pnpm run check:fork` pass.
+
+Feature addition (2027-01-01): `FP-021` Headplane machine attention, inventory
+export, and diagnostics were added outside an upstream merge. They add the v0
+node fields (`problems`, `updateAvailable`, `approved`) to the machines API
+client, attention helpers and badges, an Attention filter and summary card, a
+Tailscale version/OS overview, CSV/JSON inventory export, and a copyable
+per-machine diagnostic summary. No schema or agent change; the preservation
+audit and `pnpm run check:fork` pass.
 
 Fix (2026-12-29): the pending route popup never appeared because
 `pendingRoutesResource` was defined in `live-store.ts` but never added to the
@@ -1146,6 +1334,9 @@ The following are **not** covered by CI and must be checked with section 4:
 - `FP-018` Headplane custom groups/notes (submodule `check:fork` also verifies
   the annotation service, schema/context/action hooks, filters, and marker
   block)
+- `FP-022` Headplane policy history, notifications, status page, bulk actions,
+  and cleanup (submodule `check:fork` also verifies the services, migrations,
+  ACL/machine wiring, and marker block)
 
 Submodule-side features are covered by
 `git -C headplane pnpm run check:fork`, which checks local admin files, login

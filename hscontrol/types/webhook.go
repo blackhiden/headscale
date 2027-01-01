@@ -19,6 +19,20 @@ const (
 	WebhookEventHealthCheckFail WebhookEventType = "health_check_fail"
 	// WebhookEventAlertFiring is fired when an external alert is received.
 	WebhookEventAlertFiring WebhookEventType = "alert_firing"
+	// WebhookEventNodeRegistered is fired when a node registers.
+	WebhookEventNodeRegistered WebhookEventType = "node_registered"
+	// WebhookEventNodeApproved is fired when a node is approved.
+	WebhookEventNodeApproved WebhookEventType = "node_approved"
+	// WebhookEventNodeExpired is fired when a node expires.
+	WebhookEventNodeExpired WebhookEventType = "node_expired"
+	// WebhookEventNodeDeleted is fired when a node is deleted.
+	WebhookEventNodeDeleted WebhookEventType = "node_deleted"
+	// WebhookEventRoutePending is fired when a node announces an unapproved route.
+	WebhookEventRoutePending WebhookEventType = "route_pending"
+	// WebhookEventRouteApproved is fired when a route is approved.
+	WebhookEventRouteApproved WebhookEventType = "route_approved"
+	// WebhookEventUserDisabled is fired when a user is disabled.
+	WebhookEventUserDisabled WebhookEventType = "user_disabled"
 )
 
 // AllWebhookEventTypes returns all valid webhook event types.
@@ -28,6 +42,13 @@ func AllWebhookEventTypes() []WebhookEventType {
 		WebhookEventNodeDown,
 		WebhookEventHealthCheckFail,
 		WebhookEventAlertFiring,
+		WebhookEventNodeRegistered,
+		WebhookEventNodeApproved,
+		WebhookEventNodeExpired,
+		WebhookEventNodeDeleted,
+		WebhookEventRoutePending,
+		WebhookEventRouteApproved,
+		WebhookEventUserDisabled,
 	}
 }
 
@@ -93,4 +114,19 @@ type AlertEventData struct {
 	Severity  string            `json:"severity"`
 	Labels    map[string]string `json:"labels,omitempty"`
 	Details   map[string]any    `json:"details,omitempty"`
+}
+
+// RouteEventData contains route lifecycle event data.
+type RouteEventData struct {
+	NodeID   uint64 `json:"node_id"`
+	NodeName string `json:"node_name"`
+	UserName string `json:"user_name"`
+	Route    string `json:"route"`
+	IsExit   bool   `json:"is_exit"`
+}
+
+// UserEventData contains user lifecycle event data.
+type UserEventData struct {
+	UserID   uint64 `json:"user_id"`
+	UserName string `json:"user_name"`
 }

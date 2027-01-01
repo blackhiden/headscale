@@ -371,6 +371,10 @@ type State struct {
 	// [State.SetAuthEvictionHookForTesting].
 	authEvicted atomic.Pointer[func()]
 
+	// webhookHook, when set, receives lifecycle events for webhook
+	// delivery; see [State.SetWebhookHook].
+	webhookHook atomic.Pointer[func(types.WebhookEventType, any)]
+
 	// policyUsersMu orders user-list reads with SetUsers, so a list read
 	// before a commit cannot replace one read after it.
 	policyUsersMu sync.Mutex
@@ -1232,13 +1236,23 @@ func (s *State) SetUserDisabled(userID types.UserID, disabled bool) (*types.User
 	s.ownersMu.Lock()
 	defer s.ownersMu.Unlock()
 
+	var wasDisabled bool
+
 	user, userChange, err := s.UpdateUser(userID, func(u *types.User) error {
+		wasDisabled = u.Disabled
 		u.Disabled = disabled
 
 		return nil
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+
+	if disabled && !wasDisabled {
+		s.emitWebhook(types.WebhookEventUserDisabled, types.UserEventData{
+			UserID:   uint64(user.ID),
+			UserName: user.Username(),
+		})
 	}
 
 	changes := []change.Change{userChange}
@@ -1719,6 +1733,8 @@ func (s *State) DeleteNode(node types.NodeView) ([]change.Change, error) {
 
 	s.ipAlloc.FreeIPs(node.IPs())
 
+	s.emitWebhook(types.WebhookEventNodeDeleted, nodeEventData(node))
+
 	// Explicit removals of their own, ahead of the policy refresh, so peers
 	// learn of the deletion without depending on their sent-peers tracking,
 	// and nodes the policy hid it from learn nothing.
@@ -2184,6 +2200,7 @@ func (s *State) updateNodeExpiry(
 ) (types.NodeView, change.Change, error) {
 	var (
 		onlineChanged, expired, expiryChanged, nameChanged bool
+		wasExpired                                         bool
 		wasName                                            string
 	)
 
@@ -2200,6 +2217,7 @@ func (s *State) updateNodeExpiry(
 		func(node *types.Node) error {
 			wasOnline := node.Online()
 			wasExpiry, _ := node.View().KeyExpiry()
+			wasExpired = node.IsExpired()
 			wasName = node.GivenName
 
 			err := update(node)
@@ -2224,6 +2242,10 @@ func (s *State) updateNodeExpiry(
 	)
 	if err != nil {
 		return types.NodeView{}, change.Change{}, nodeWriteRefused(nodeID, err)
+	}
+
+	if expired && !wasExpired {
+		s.emitWebhook(types.WebhookEventNodeExpired, nodeEventData(n))
 	}
 
 	// A rename is peer visible, as RenameNode sends it; the name to compare
@@ -2466,6 +2488,8 @@ func (s *State) deleteClaimed(
 	removed = true
 
 	s.ipAlloc.FreeIPs(node.IPs())
+
+	s.emitWebhook(types.WebhookEventNodeDeleted, nodeEventData(node))
 
 	changes := change.NodeRemoved(nodeID, peers...)
 
@@ -2723,6 +2747,11 @@ func (s *State) updateApprovedRoutes(
 	prevPeers := s.nodeStore.ListPeerIDs(nodeID)
 	genBefore := s.polMan.NodesGeneration()
 
+	var oldApproved []netip.Prefix
+	if nv, ok := s.nodeStore.GetNode(nodeID); ok {
+		oldApproved = nv.ApprovedRoutes().AsSlice()
+	}
+
 	n, err := s.nodeStore.UpdateNodeIf(
 		nodeID,
 		revision,
@@ -2741,6 +2770,12 @@ func (s *State) updateApprovedRoutes(
 	)
 	if err != nil {
 		return types.NodeView{}, change.Change{}, nodeWriteRefused(nodeID, err)
+	}
+
+	for _, route := range n.AllApprovedRoutes() {
+		if !slices.Contains(oldApproved, route) {
+			s.emitWebhook(types.WebhookEventRouteApproved, routeEventData(n, route))
+		}
 	}
 
 	// Persist the node changes to the database
@@ -3156,6 +3191,45 @@ func dropWithdrawnAutoApprovals(n *types.Node) bool {
 	return true
 }
 
+// newlyPendingRoutes returns the routes node announces that are neither
+// approved nor in oldAnnounced.
+func newlyPendingRoutes(oldAnnounced []netip.Prefix, node *types.Node) []netip.Prefix {
+	approved := make(map[netip.Prefix]struct{})
+	for _, route := range node.AllApprovedRoutes() {
+		approved[route] = struct{}{}
+	}
+
+	var out []netip.Prefix
+
+	for _, route := range node.AnnouncedRoutes() {
+		if _, ok := approved[route]; ok {
+			continue
+		}
+
+		if slices.Contains(oldAnnounced, route) {
+			continue
+		}
+
+		out = append(out, route)
+	}
+
+	return out
+}
+
+// newlyApprovedRoutes returns the routes node now serves that oldApproved
+// did not hold.
+func newlyApprovedRoutes(oldApproved []netip.Prefix, node *types.Node) []netip.Prefix {
+	var out []netip.Prefix
+
+	for _, route := range node.AllApprovedRoutes() {
+		if !slices.Contains(oldApproved, route) {
+			out = append(out, route)
+		}
+	}
+
+	return out
+}
+
 // GetPolicy retrieves the current policy from the database.
 func (s *State) GetPolicy() (*types.Policy, error) {
 	return s.db.GetPolicy()
@@ -3485,6 +3559,46 @@ func (s *State) UpdateWebhook(webhook *types.Webhook) error {
 // DeleteWebhook deletes a webhook by ID.
 func (s *State) DeleteWebhook(id uint) error {
 	return s.db.DeleteWebhook(id)
+}
+
+// SetWebhookHook installs fn to receive lifecycle events for webhook
+// delivery. It is called synchronously and must not block; the dispatcher
+// delivers asynchronously. A nil fn removes the hook.
+func (s *State) SetWebhookHook(fn func(types.WebhookEventType, any)) {
+	if fn == nil {
+		s.webhookHook.Store(nil)
+
+		return
+	}
+
+	s.webhookHook.Store(&fn)
+}
+
+// emitWebhook hands a lifecycle event to the installed webhook hook, if any.
+func (s *State) emitWebhook(eventType types.WebhookEventType, data any) {
+	if hook := s.webhookHook.Load(); hook != nil {
+		(*hook)(eventType, data)
+	}
+}
+
+// nodeEventData builds the payload of a node lifecycle webhook event.
+func nodeEventData(nv types.NodeView) types.NodeEventData {
+	return types.NodeEventData{
+		NodeID:   nv.ID().Uint64(),
+		NodeName: nv.GivenName(),
+		UserName: nv.Owner().Username(),
+	}
+}
+
+// routeEventData builds the payload of a route lifecycle webhook event.
+func routeEventData(nv types.NodeView, route netip.Prefix) types.RouteEventData {
+	return types.RouteEventData{
+		NodeID:   nv.ID().Uint64(),
+		NodeName: nv.GivenName(),
+		UserName: nv.Owner().Username(),
+		Route:    route.String(),
+		IsExit:   tsaddr.IsExitRoute(route),
+	}
 }
 
 // CreatePreAuthKey generates a new pre-authentication key for a user.
@@ -4752,6 +4866,10 @@ func (s *State) createAndSaveNewNode(params newNodeParams) (types.NodeView, erro
 	// Add to [NodeStore] after database creates the ID
 	node := s.nodeStore.PutNode(nodeToRegister)
 	s.publishApproval(siblings, true)
+
+	if node.Valid() {
+		s.emitWebhook(types.WebhookEventNodeRegistered, nodeEventData(node))
+	}
 
 	if node.Valid() && node.GivenName() != nodeToRegister.GivenName {
 		fresh, err := s.persistNode(node)
@@ -6430,9 +6548,11 @@ func (s *State) UpdateNodeFromMapRequest(
 		Msg("Processing MapRequest for node")
 
 	var (
-		delta        mapRequestDelta
-		routeChange  bool
-		staleNodeKey bool
+		delta         mapRequestDelta
+		routeChange   bool
+		staleNodeKey  bool
+		newlyPending  []netip.Prefix
+		newlyApproved []netip.Prefix
 	)
 	// Snapshot the primary assignment so we can tell whether the
 	// Hostinfo + auto-approval that follows shifted any prefix.
@@ -6546,6 +6666,8 @@ func (s *State) UpdateNodeFromMapRequest(
 			oldApproved := currentNode.ApprovedRoutes
 			dropped := dropWithdrawnAutoApprovals(currentNode)
 			routeChange = s.approveAnnouncedRoutes(currentNode) || dropped
+			newlyPending = newlyPendingRoutes(oldAnnounced, currentNode)
+			newlyApproved = newlyApprovedRoutes(oldApproved, currentNode)
 
 			log.Debug().
 				Caller().
@@ -6573,6 +6695,14 @@ func (s *State) UpdateNodeFromMapRequest(
 
 	if staleNodeKey {
 		return change.Change{}, ErrNodeKeyNotCurrent
+	}
+
+	for _, route := range newlyPending {
+		s.emitWebhook(types.WebhookEventRoutePending, routeEventData(updatedNode, route))
+	}
+
+	for _, route := range newlyApproved {
+		s.emitWebhook(types.WebhookEventRouteApproved, routeEventData(updatedNode, route))
 	}
 
 	if delta.dnsMetadataChanged {

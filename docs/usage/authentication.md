@@ -352,7 +352,7 @@ When logged in to Headplane with an admin API key, you have full access to:
 4. **Enter your API key** and click **Log In**
 
 5. **Access admin features:**
-   - Navigate to **Admin → Users** in the sidebar
+   - Navigate to **Settings → Administration** in the navigation bar
    - You'll see the "Add Headplane User" button and full user management interface
    - Create, edit, or delete Headplane dashboard users as needed
 

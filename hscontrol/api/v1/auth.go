@@ -123,7 +123,7 @@ func registerAuth(api huma.API, b Backend) {
 		}
 
 		out := &authRegisterOutput{}
-		out.Body.Node = nodeFromView(node)
+		out.Body.Node = b.nodeFromView(node)
 
 		return out, nil
 	})

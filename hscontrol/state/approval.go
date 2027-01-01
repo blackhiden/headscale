@@ -68,6 +68,14 @@ func (s *State) SetNodeApproval(
 		Interface(zf.NodeProfiles, changed).
 		Msg("device approval changed")
 
+	if approved {
+		for _, id := range changed {
+			if nv, ok := s.nodeStore.GetNode(id); ok {
+				s.emitWebhook(types.WebhookEventNodeApproved, nodeEventData(nv))
+			}
+		}
+	}
+
 	node, _ = s.nodeStore.GetNode(id)
 
 	return node, change.FullUpdate(), nil

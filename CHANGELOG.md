@@ -121,6 +121,26 @@
 
 ### Features
 
+- **Lifecycle Webhooks and v1 Node Fields:** Add webhook events for node, route, and user lifecycle changes and expose `clientVersion`, `os`, and `problems` on the deprecated v1 node response.
+  - Backend: new webhook events `node_registered`, `node_approved`, `node_expired`, `node_deleted`, `route_pending`, `route_approved`, and `user_disabled`, emitted from `State` and delivered asynchronously with retry/backoff
+  - Backend: v1 node responses include `clientVersion`, `os`, and `problems`, matching the v0 fields
+  - Preservation: `FP-023` in the root merge-preservation contract
+
+- **Policy History, Notifications, Status Page, Bulk Actions, and Cleanup (Headplane):** Add the medium-value, lightweight Headplane features.
+  - Frontend: ACL **History** tab stores every saved policy version in Headplane's SQLite database with an optional note, compares a version with the current policy, and restores it (recorded as a new entry)
+  - Frontend: ACL **Cleanup** tab reports machines using undeclared tags, tags with no owner, unused groups, and machines with no expiry
+  - Backend: optional `notifications` config sends pending registration/route and expiry/update reminders to a generic webhook, ntfy, or Discord, deduplicated in `notification_state`
+  - Backend: optional `status_page` config serves a token-gated read-only `/status/<token>` page with aggregate tailnet health only
+  - Frontend: bulk machine selection adds **Approve** (v0 node approval endpoint) and **Approve routes** actions
+  - Preservation: Feature block `medium-value-lightweight` in the Headplane merge-preservation contract and `FP-022` in the root contract
+
+- **Machine Attention and Inventory Export (Headplane):** Add attention badges, filters, and a summary card to the Machines page, a Tailscale version and OS overview, CSV/JSON inventory export, and a copyable per-machine diagnostic summary.
+  - Frontend: `Attention` filter (Needs update, Expiring soon, Unapproved, Has problems), row badges, and a summary card driven by the Headscale v0 node fields (`problems`, `updateAvailable`, `approved`, `expiry`)
+  - Frontend: Software overview counting machines by Tailscale version and OS and reporting how many are behind the latest version
+  - Frontend: Export the filtered machine list as CSV or JSON (owner, addresses, OS, version, tags, routes, groups, note, last seen)
+  - Frontend: `Copy diagnostics` button on the machine detail page with a non-secret summary (version, OS, expiry, routes, problems, endpoints)
+  - Preservation: Feature block `machine-attention` in the Headplane merge-preservation contract and `FP-021` in the root contract
+
 - **Admin Technical Info Section:** Add a new section to the Headplane admin page (`/admin/admin`) displaying technical specifications for both the Headscale control server and the Headplane server. ([Phase 18](#phase-18--admin-technical-info-section))
   - Backend: New `GET /api/v1/server-info` Headscale endpoint returning non-sensitive server info (CPU, RAM, storage, OS, Go version, Docker status, public IP, tailnet network)
   - Backend: New `GET /api/admin/server-info` Headplane endpoint merging Headplane and Headscale server info

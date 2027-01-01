@@ -7,6 +7,9 @@ Headscale supports webhooks for monitoring and alerting integrations. Webhooks a
 Webhooks enable real-time notifications for events like:
 
 - **Node up/down** - When nodes connect or disconnect
+- **Node lifecycle** - When nodes register, are approved, expire, or are deleted
+- **Route lifecycle** - When a node announces an unapproved route or a route is approved
+- **User lifecycle** - When a user is disabled
 - **Health check failures** - When health checks fail
 - **Alert firing** - When external alerts are triggered
 
@@ -16,6 +19,7 @@ Each webhook can be configured with:
 - HMAC-SHA256 payload signing for security
 - Configurable timeout and enabled/disabled state
 - Event filtering to receive only specific event types
+- Automatic retry with exponential backoff for transient failures
 
 ## Configuration
 
@@ -27,6 +31,13 @@ Webhooks are managed via the REST API at `/api/v1/webhooks`. All webhook operati
 |------------|-------------|
 | `node_up` | Fired when a node comes online |
 | `node_down` | Fired when a node goes offline |
+| `node_registered` | Fired when a node registers |
+| `node_approved` | Fired when a node is approved |
+| `node_expired` | Fired when a node expires |
+| `node_deleted` | Fired when a node is deleted |
+| `route_pending` | Fired when a node announces an unapproved route |
+| `route_approved` | Fired when a route is approved |
+| `user_disabled` | Fired when a user is disabled |
 | `health_check_fail` | Fired when a health check fails |
 | `alert_firing` | Fired when an external alert is received |
 
@@ -114,12 +125,33 @@ All webhooks receive a JSON payload with the following structure:
 
 ### Event Data Schemas
 
-#### Node Events (`node_up`, `node_down`)
+#### Node Events (`node_up`, `node_down`, `node_registered`, `node_approved`, `node_expired`, `node_deleted`)
 
 ```json
 {
   "node_id": 123,
   "node_name": "my-laptop",
+  "user_name": "alice"
+}
+```
+
+#### Route Events (`route_pending`, `route_approved`)
+
+```json
+{
+  "node_id": 123,
+  "node_name": "my-router",
+  "user_name": "alice",
+  "route": "10.0.0.0/24",
+  "is_exit": false
+}
+```
+
+#### User Events (`user_disabled`)
+
+```json
+{
+  "user_id": 1,
   "user_name": "alice"
 }
 ```
@@ -232,7 +264,7 @@ Webhook operations expose Prometheus metrics:
 2. **Set appropriate timeouts** - Default is 10 seconds
 3. **Monitor webhook metrics** - Track success/failure rates via Prometheus
 4. **Use HTTPS** - Configure webhook URLs with HTTPS
-5. **Handle retries externally** - Headscale does not retry failed webhooks
+5. **Make handlers idempotent** - Headscale retries transient failures (network errors, `429`, and `5xx`) up to three times with exponential backoff, so a handler may receive the same event more than once
 
 ## See Also
 

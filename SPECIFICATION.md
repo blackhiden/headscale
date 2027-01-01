@@ -161,6 +161,63 @@ migration path.
 - **FR-10.5**: On Headscale versions without the endpoint, Headplane treats the
   pending list as empty and hides the popup.
 
+### FR-11: Machine attention, inventory export, and diagnostics
+
+- **FR-11.1**: The Headplane Machines page flags machines that need attention
+  from the Headscale v0 node API (`problems`, `updateAvailable`, `expired`,
+  `approved`, `expiry`): badges for a needed Tailscale update, an expiring key,
+  an unapproved device, or a failing health check, an Attention filter, and a
+  summary card with counts.
+- **FR-11.2**: The Machines page shows a software overview with counts by
+  Tailscale version and operating system, and how many machines are behind the
+  latest Tailscale version.
+- **FR-11.3**: The Machines page exports the filtered machine list as CSV or
+  JSON with the owner, addresses, OS, version, tags, routes, custom groups,
+  note, and last seen time.
+- **FR-11.4**: Each machine page can copy a non-secret diagnostic summary
+  containing the version, OS, key expiry, routes, problems, and endpoints. Keys
+  are never included.
+
+### FR-12: Policy history, notifications, status page, bulk actions, and cleanup
+
+- **FR-12.1**: Every saved ACL policy version is stored in Headplane's SQLite
+  database (`policy_history`) with a timestamp and optional note. The ACL
+  History tab lists versions, compares a version with the current policy, and
+  restores a previous version; a restore is recorded as a new history entry.
+- **FR-12.2**: The ACL Cleanup tab reports machines using undeclared tags, tags
+  with no owner, unused groups, and machines with no expiry, with links to the
+  machine pages and the Tags & Groups editor.
+- **FR-12.3**: Optional `notifications` send a message when a pending
+  registration or route appears and, with `reminders: true`, when nodes are
+  expiring soon or need a Tailscale update. Messages support a generic JSON
+  webhook, ntfy, and Discord; each item or node state is sent once and tracked
+  in `notification_state`.
+- **FR-12.4**: Optional `status_page` serves a read-only `/status/<token>` page
+  without a session, returning 404 for a missing or wrong token. It shows only
+  aggregate data: node and online counts, expired and expiring-soon counts,
+  Headscale version and health, and DERP region and relay counts.
+- **FR-12.5**: The Machines bulk selection can approve unapproved machines and
+  approve every advertised subnet and exit route on the selected machines,
+  alongside bulk expire, delete, and tag actions.
+
+### FR-13: Lifecycle webhooks
+
+- **FR-13.1**: Webhooks can subscribe to node lifecycle events
+  (`node_registered`, `node_approved`, `node_expired`, `node_deleted`), route
+  lifecycle events (`route_pending`, `route_approved`), and `user_disabled`, in
+  addition to the existing `node_up`, `node_down`, `health_check_fail`, and
+  `alert_firing` events.
+- **FR-13.2**: Delivery is asynchronous and retries transient failures (network
+  errors, `429`, and `5xx`) up to three times with exponential backoff.
+- **FR-13.3**: Node events carry `node_id`, `node_name`, and `user_name`; route
+  events add `route` and `is_exit`; user events carry `user_id` and
+  `user_name`.
+
+### FR-14: v1 node compatibility fields
+
+- **FR-14.1**: The deprecated v1 node response includes `clientVersion`, `os`,
+  and `problems`, matching the v0 node fields, while v1 remains supported.
+
 ## Non-Functional Requirements
 
 ### NFR-1: Compatibility

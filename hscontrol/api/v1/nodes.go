@@ -60,6 +60,9 @@ type Node struct {
 	GivenName       string          `json:"givenName"`
 	Online          bool            `json:"online"`
 	Ephemeral       bool            `json:"ephemeral"`
+	ClientVersion   string          `json:"clientVersion"`
+	OS              string          `json:"os"`
+	Problems        []string        `json:"problems"                                                                                       nullable:"false"`
 	ApprovedRoutes  []string        `json:"approvedRoutes"                                                                                nullable:"false"`
 	AvailableRoutes []string        `json:"availableRoutes"                                                                               nullable:"false"`
 	SubnetRoutes    []string        `json:"subnetRoutes"                                                                                  nullable:"false"`
@@ -369,7 +372,7 @@ func registerNodeReadOps(api huma.API, b Backend) {
 		}
 
 		out := &nodeOutput{}
-		out.Body.Node = nodeFromView(node)
+		out.Body.Node = b.nodeFromView(node)
 
 		return out, nil
 	})
@@ -401,7 +404,7 @@ func registerNodeReadOps(api huma.API, b Backend) {
 		out.Body.Nodes = make([]Node, nodes.Len())
 
 		for i, node := range nodes.All() {
-			n := nodeFromView(node)
+			n := b.nodeFromView(node)
 
 			// Tags-as-identity: tagged nodes are presented as the special
 			// TaggedDevices user.
@@ -526,7 +529,7 @@ func registerNodeWriteOps(api huma.API, b Backend) {
 			}
 
 			out := &nodeOutput{}
-			out.Body.Node = nodeFromView(node)
+			out.Body.Node = b.nodeFromView(node)
 
 			return out, nil
 		case customExpiry != nil:
@@ -542,7 +545,7 @@ func registerNodeWriteOps(api huma.API, b Backend) {
 		}
 
 		out := &nodeOutput{}
-		out.Body.Node = nodeFromView(node)
+		out.Body.Node = b.nodeFromView(node)
 
 		return out, nil
 	})
@@ -568,7 +571,7 @@ func registerNodeWriteOps(api huma.API, b Backend) {
 		}
 
 		out := &nodeOutput{}
-		out.Body.Node = nodeFromView(node)
+		out.Body.Node = b.nodeFromView(node)
 
 		return out, nil
 	})
@@ -614,7 +617,7 @@ func registerNodeWriteOps(api huma.API, b Backend) {
 		}
 
 		out := &nodeOutput{}
-		out.Body.Node = nodeFromView(node)
+		out.Body.Node = b.nodeFromView(node)
 
 		return out, nil
 	})
@@ -669,7 +672,7 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 		}
 
 		out := &nodeOutput{}
-		out.Body.Node = nodeFromView(node)
+		out.Body.Node = b.nodeFromView(node)
 		// SubnetRoutes here excludes exit routes, unlike the list handler.
 		out.Body.Node.SubnetRoutes = util.PrefixesToString(
 			b.State.GetNodePrimaryRoutes(node.ID()),
@@ -712,7 +715,7 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 		}
 
 		out := &nodeOutput{}
-		out.Body.Node = nodeFromView(node)
+		out.Body.Node = b.nodeFromView(node)
 
 		return out, nil
 	})
@@ -804,7 +807,7 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 		}
 
 		out := &nodeOutput{}
-		out.Body.Node = nodeFromView(echoNode.View())
+		out.Body.Node = b.nodeFromView(echoNode.View())
 
 		return out, nil
 	})
@@ -851,7 +854,7 @@ func registerNodeAdminOps(api huma.API, b Backend) {
 // nodeFromView builds the Node response from a NodeView, reading through the
 // view accessors. SubnetRoutes is left empty; callers that serve routes set it
 // explicitly.
-func nodeFromView(view types.NodeView) Node {
+func (b Backend) nodeFromView(view types.NodeView) Node {
 	n := Node{
 		ID:              view.StringID(),
 		MachineKey:      view.MachineKey().String(),
@@ -864,10 +867,20 @@ func nodeFromView(view types.NodeView) Node {
 		GivenName:       view.GivenName(),
 		Online:          view.IsOnline().Valid() && view.IsOnline().Get(),
 		Ephemeral:       view.IsEphemeral(),
+		Problems:        []string{},
 		ApprovedRoutes:  nonNilStrings(util.PrefixViewToString(view.ApprovedRoutes())),
 		AvailableRoutes: nonNilStrings(util.PrefixViewToString(view.AnnouncedRoutes())),
 		SubnetRoutes:    []string{},
 		Tags:            nonNilStrings(view.Tags().AsSlice()),
+	}
+
+	if hi := view.Hostinfo(); hi.Valid() {
+		n.OS = hi.OS()
+		n.ClientVersion, _, _ = strings.Cut(hi.IPNVersion(), "-")
+	}
+
+	if b.State != nil {
+		n.Problems = nonNilStrings(b.State.NodeProblems(view))
 	}
 
 	if view.User().Valid() {

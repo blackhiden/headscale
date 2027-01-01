@@ -97,6 +97,9 @@ type Headscale struct {
 	authProvider   AuthProvider
 	mapBatcher     *mapper.Batcher
 
+	// webhookDispatcher delivers lifecycle events to configured webhooks.
+	webhookDispatcher *WebhookDispatcher
+
 	// One per long-poll session, held through its Disconnect cleanup, so
 	// shutdown can close state after waiting on it.
 	clientStreams sessions
@@ -186,6 +189,8 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		noisePrivateKey: noisePrivateKey,
 		state:           s,
 	}
+	app.webhookDispatcher = NewWebhookDispatcher(s)
+	s.SetWebhookHook(app.webhookDispatcher.Dispatch)
 	// A later failure must not leave the database or the OIDC cache open.
 	defer func() {
 		if err != nil {

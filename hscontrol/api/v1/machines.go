@@ -168,7 +168,7 @@ func registerMachines(api huma.API, b Backend) {
 
 		out := &approveMachineOutput{}
 		out.Body.Success = true
-		out.Body.Node = new(nodeFromView(approvedNode))
+		out.Body.Node = new(b.nodeFromView(approvedNode))
 
 		return out, nil
 	})
